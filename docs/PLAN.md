@@ -53,35 +53,114 @@ Verified against the npm registry, not just vendor claims:
 
 | Runtime | npm | License | Verdict |
 |---|---|---|---|
-| **Vivari** | `@vivari/core@1.0.0`, **zero deps**, 4.35 MB, published 2026-07-25 | **MIT** — clean | **Chosen.** Only two versions have ever shipped (0.0.1, 1.0.0), so treat it as pre-production. |
-| StackBlitz WebContainer | `@webcontainer/api@1.6.4` | API package MIT, but **service use requires a commercial license** for for-profit | Most mature (powers bolt.new). Fallback if we can pay. |
-| BrowserPod | `browserpod@2.18.0`, actively maintained | "SEE LICENSE IN LICENSE.txt"; $0.01/hr commercial | Real Node v22 + bash + git. Best paid fallback. |
-| Nodepod | **not published to npm** under that name | MIT + Commons Clause | Rule out. Unpublished *and* cannot be sold. |
+| **BrowserPod** | `browserpod@2.18.0`, **52 releases** since 2025-11 | Proprietary; free for personal/OSS, **$20/mo Pro** for commercial | **Chosen.** By Leaning Technologies (CheerpX). Free tier covers 1,000 h/month — we need ~300. |
+| StackBlitz WebContainer | `@webcontainer/api@1.6.4` | Package MIT; commercial license is **"contact sales"** | Most proven (powers bolt.new), but an unbudgetable license. Fallback. |
+| Vivari | `@vivari/core@1.0.0`, 2 releases in one day | MIT — clean | **Rejected on evidence.** Everything passed except the preview port proxy (see gate result). Revisit if it matures. |
+| Nodepod | **not published to npm** | MIT + Commons Clause | Ruled out — unpublished *and* cannot be sold. |
 
-**Phase 1 is a time-boxed spike proving Vivari can `npm install` a real dependency and
-boot a Vite dev server.** If it fails, fall back to BrowserPod (cheap) or WebContainer
-(licensed). Do not build the IDE before this gate passes.
+**Why BrowserPod over the more proven WebContainer:** both are free at our scale today,
+so the decision is about the *second* bill, not the first. BrowserPod publishes it —
+$20/mo when we go commercial. WebContainer's is an enterprise sales conversation with no
+public number, which a solo builder cannot budget for. A known $20 beats an unknown quote.
 
-### Integration contract (verified from the shipped type definitions)
+**Usage math:** 5 users × ~2 h/day ≈ 300 h/month against 1,000 free. Comfortable, but the
+free tier is explicitly *non-commercial*, so the $20/mo Pro plan starts the day we charge.
 
-Vivari's API is deliberately WebContainer-shaped, which is what makes the fallbacks
-genuinely drop-in and justifies `ExecutionBackend` modelling itself on this shape:
+### What this costs us architecturally
+
+BrowserPod is **proprietary and service-dependent**: it requires an API key from
+`console.browserpod.io`, and the package is 10 KB because the runtime streams from their
+infrastructure. Consequences to accept deliberately:
+
+- **A third-party runtime dependency.** If BrowserPod is down, execution stops. This is a
+  real departure from the self-contained MIT position Vivari offered, and it partly
+  undercuts the "no vendor" story. It buys maturity — 52 releases against Vivari's one.
+- **The API key ships to the browser.** Protection is origin-locking (5 origins on free),
+  so treat it like a Maps key: scoped, rotatable, not a secret.
+- **Offline stops working.** Drop "works offline" from the pitch.
+
+### Integration contract (from BrowserPod's API reference)
 
 ```ts
-Vivari.boot(opts?) → Vivari      // opts: compress, serviceWorkerUrl, workerName, devtools
-vivari.mount(tree, { mountPoint? })   // tree is a WebContainer-compatible FileSystemTree
-vivari.spawn(cmd, args?, { cwd?, env? }) → { output, input, exit, kill() }
-vivari.on("server-ready" | "port" | "error", listener) → unsubscribe
-vivari.previewUrl(port) · vivari.fs · vivari.teardown()
-isCrossOriginIsolated()          // exported; boot() throws early if the page is not
+BrowserPod.boot({ apiKey })         // API key required
+pod.run(...)                        // run a program inside the Pod
+pod.onPortal(url => …)              // ← preview URL arrives here
+pod.createFile() · createDirectory() · openFile()   // no bulk mount()
+pod.createDefaultTerminal()
 ```
 
-Two operational gotchas that will otherwise cost a day each:
-- The SDK **ships its own `sw.js`** inside the package. It must be served same-origin at
-  scope `/`, so the build has to copy it out of `node_modules` — it is not something we
-  author.
-- `devtools: true` requires self-hosting `/vv-devtools/chobitsu.js`, or every preview
-  404s on it. Leave it off until that file is hosted.
+Differences that shape the adapter, not just rename methods:
+
+- **There is no `mount(FileSystemTree)`.** Vivari and WebContainer both take a tree;
+  BrowserPod does not. The adapter must walk our `FileSystemTree` and call
+  `createDirectory`/`createFile` per node. Keep the tree as our interface type — it is
+  the right shape — and make the walker the adapter's job.
+- **Preview arrives via `onPortal`, not a port→URL function.** Same conclusion as before:
+  `ExecutionBackend` must treat the callback as the source of truth, and any
+  `previewUrl(port)` becomes optional and capability-gated. Never string-build a URL.
+
+### Portals: a stated limitation is now partly wrong
+
+A Portal is "a randomly generated, **publicly accessible** URL" routing external traffic
+to a service inside the Pod. The plan's claim that a browser backend can never expose a
+running server to other people is therefore too strong — set `publicServerUrl: true`, with
+the caveat that it lives only while the tab is open. That is ngrok-shaped, not hosting: it
+makes *sharing a running dev server* real, but it does not replace the R2 publish path for
+anything that must stay up.
+
+Keep the build-based preview (`vite build` → serve `dist/`) on the roadmap regardless: the
+R2 publish path needs that pipeline anyway, and it doubles as a preview fallback that
+depends on no port forwarding at all.
+
+## Gate result — 2026-08-06: 5 of 6 passed, previews failed
+
+The gate was run in a real Chromium session. **The browser-execution thesis survived;
+one Vivari subsystem did not.**
+
+| Gate | Result |
+|---|---|
+| Cross-origin isolation | pass |
+| `Vivari.boot()` | pass — 467 ms cold |
+| Node exec (fs + core modules) | pass — 64 ms |
+| **`npm install` react + three + vite** | **pass** — 108 s cold, 6.1 s warm |
+| Vite `server-ready` | pass warm (932 ms); timed out on the cold run |
+| WebGL in preview | **fail** — `/preview/5173/` returned "No server listening on port 5173" |
+
+Diagnosis: the Vite process stays alive after `server-ready` fires, but Vivari's kernel
+has already dropped the port from its listener table. Reproduces with plain `vite` and
+with `--host 0.0.0.0`, so it is not host-binding or process lifetime.
+
+**What this does and does not invalidate.** The riskiest capability in the whole plan —
+`npm install` of a real dependency tree in the browser — *passed*, in six seconds warm.
+Execution, filesystem, and isolation all passed. The failure is confined to the
+service-worker port proxy: the newest, least-proven part of a package that is 12 days
+old, has one real release, and has **zero reported issues**. WebContainer ships this same
+capability in production (StackBlitz, bolt.new), so this is a library defect, not a
+browser-platform limit.
+
+That distinction matters because it changes the decision. Jumping to Containers to fix
+one library's port table would surrender every advantage the architecture was chosen for
+— GPU preview, $0 scaling, millisecond boot — and cost $5/mo to do it.
+
+### Decision: swap the runtime, keep the architecture
+
+**Move to BrowserPod.** Its Portals mechanism is purpose-built for exactly what failed —
+exposing a service listening inside the sandbox — and at 52 releases it is far past
+Vivari's maturity. Every architectural advantage is retained: GPU preview, $0 cost at our
+scale, sub-second boot. Cloudflare Containers stay off the table.
+
+What carries over unchanged: the COOP/COEP setup, the gate harness, the R3F fixture, the
+`FileSystemTree` mount shape, and `ExecutionBackend` itself. What changes: the adapter,
+plus two interface consequences — single-instance-per-page and no `previewUrl(port)`.
+
+Worth doing anyway, cheaply: **file the Vivari bug upstream** (MIT, active author, zero
+open issues; the repro is precise). And **re-test the port collision theory** — the in-VM
+server used 5173, the same port Vite defaults to for the host page. If that turns out to
+be the cause, Vivari becomes viable again as the license-free option, and the finding
+costs ten minutes either way.
+
+The `ExecutionBackend` seam did exactly what it was designed to do: this is a runtime
+swap, not a redesign.
 
 ## Verified free-tier budget (Aug 2026)
 
@@ -169,8 +248,9 @@ redundancy; 30 keys at one provider buy correlated failure.
 
 ## Phases
 
-1. **Runtime spike (go/no-go).** Vivari: `npm install`, Vite dev server, COOP/COEP, boot
-   time, bundle size. Nothing else starts until this passes.
+1. **Re-run the existing gate against BrowserPod.** The harness, fixture, and isolation
+   setup already exist and are proven; only the adapter is new. Gate 6 (WebGL in preview)
+   is the one that must flip from fail to pass. Nothing else starts until it does.
 2. **IDE core.** CodeMirror 6, file tree, VFS, R2+D1 persistence, GitHub OAuth.
 3. **Preview + bridge.** Live preview, console/error streaming, element selector.
 4. **Agent.** Tool-calling loop, streaming transcript with collapsible action groups,
