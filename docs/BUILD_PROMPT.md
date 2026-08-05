@@ -47,6 +47,36 @@ Two gotchas that will each cost a day if missed:
 1. The SDK **ships its own `sw.js`** inside the package. Copy it out of `node_modules` and serve it same-origin at scope `/`. Do not write your own.
 2. `devtools: true` requires self-hosting `/vv-devtools/chobitsu.js`, or every preview 404s on it. Leave it off.
 
+## Before designing any UI: study the real thing in a live browser
+
+Open Replit in an actual browser and study it. Do not work from memory or from documentation — docs describe features, not interaction design, and everything that matters here is in the interaction.
+
+Drive a real browser rather than fetching HTML. Playwright is the straightforward path:
+
+```bash
+npm i -D playwright && npx playwright install chromium
+```
+
+Navigate, screenshot, and read the rendered DOM. Two things to know before you start:
+
+- `replit.com` and `replit.com/pricing` are public.
+- The **workspace and agent UI require a logged-in account.** If you are not given credentials, do not fake it — work from the screenshots the user provides and say which parts you could not see for yourself.
+
+Capture and reproduce these specifics:
+
+1. **Two-pane layout** — agent chat on the left, live preview on the right with its own URL bar, reload, and open-external controls.
+2. **Collapsed action groups** in the transcript — "3 actions", "17 actions", "6 actions" — expanding to labelled steps like "Verifying build and reviewing tasks", "Refreshed logs", "Proposing follow-up tasks…". This is the single best idea in their UI: it keeps a long agent run readable.
+3. **The artifact card** the agent emits on completion — a named deliverable ("Minecraft 3D / Website") with an Open button, distinct from ordinary chat output.
+4. **The composer** — attachments, an element-picker button, mode selector, Plan toggle, mic, send.
+5. **The agent-modes menu** — Lite / Economy / Power, with a nested model picker and a Low→Max effort slider.
+6. **"Worked for 8 minutes"** — the elapsed-time indicator shown after a run.
+7. **Top bar** — Design | Build toggle, usage meter, Upgrade, Tools, Preview, Invite, Publish.
+8. **"Select an element to edit"** — the preview-side element picker.
+
+Then write down where it is *worse* — where it feels slow, noisy, or gets in the way. Copy the structure; do not copy the drift toward non-coders.
+
+If your environment blocks browser traffic, say so plainly and fall back to fetching the public pages as text. Do not silently skip this step, and do not invent what the UI looks like.
+
 ## Start here: a go/no-go gate
 
 **Do not build the IDE until this passes.** Build a single page that runs these checks in order and reports pass/fail with timings on screen:
