@@ -1,0 +1,10 @@
+# Cross-origin isolation. BrowserPod boots a WebAssembly VM that needs
+# SharedArrayBuffer, and browsers only expose it to an isolated document.
+# Note: Cloudflare Pages does NOT apply _headers to Pages Functions responses,
+# which is fine — /api/* is plain JSON and needs none of this.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
