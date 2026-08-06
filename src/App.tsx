@@ -3,6 +3,7 @@ import { ChatPanel } from "./components/ChatPanel";
 import { PreviewPanel } from "./components/PreviewPanel";
 import { TopBar, type WorkspaceTab } from "./components/TopBar";
 import { store, useStore } from "./lib/store";
+import { useIsNarrow } from "./lib/useMediaQuery";
 import { IconSpinner, IconX } from "./components/Icons";
 import { CheckpointsDialog } from "./components/CheckpointsDialog";
 import { CommandPalette } from "./components/CommandPalette";
@@ -29,16 +30,14 @@ function PanelFallback() {
 
 export default function App() {
   const { podError, previews } = useStore();
+  const narrow = useIsNarrow();
+
   const [tab, setTab] = useState<WorkspaceTab>("preview");
-  // Lazy panels mount on first visit and stay mounted, so the terminal keeps
-  // its scrollback and the editor keeps its view.
+  // Lazy panels mount on first visit and stay mounted, so the shell keeps its
+  // scrollback and the editor keeps its view.
   const [visited, setVisited] = useState<Set<WorkspaceTab>>(
     () => new Set<WorkspaceTab>(["preview"]),
   );
-  const selectTab = useCallback((next: WorkspaceTab) => {
-    setTab(next);
-    setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
-  }, []);
   const [chatOpen, setChatOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -48,19 +47,31 @@ export default function App() {
   const container = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
 
+  const visit = (next: WorkspaceTab) =>
+    setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+
+  const selectTab = useCallback((next: WorkspaceTab) => {
+    setTab(next);
+    visit(next);
+    // On a phone the panels are exclusive, so choosing a tab leaves chat.
+    setChatOpen(false);
+  }, []);
+
   // Jump to the preview the first time something actually starts serving.
   const seen = useRef(0);
   useEffect(() => {
-    if (previews.length > seen.current) setTab("preview");
+    if (previews.length > seen.current) {
+      setTab("preview");
+      visit("preview");
+    }
     seen.current = previews.length;
   }, [previews.length]);
 
-  // Global shortcuts. ⌘S saves the open file rather than the browser page;
+  // Global shortcuts. Cmd-S saves the open files rather than the browser page;
   // CodeMirror handles it when focused, this covers everywhere else.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-      if (!mod) return;
+      if (!(e.metaKey || e.ctrlKey)) return;
 
       if (e.key === "k") {
         e.preventDefault();
@@ -97,6 +108,9 @@ export default function App() {
     e.currentTarget.releasePointerCapture(e.pointerId);
   }, []);
 
+  // Narrow screens show one panel at a time; wide screens show both.
+  const showWorkspace = !narrow || !chatOpen;
+
   return (
     <div className="flex h-full flex-col">
       <TopBar
@@ -108,50 +122,55 @@ export default function App() {
         onDownload={() => void store.downloadProject()}
         onCheckpoints={() => setCheckpointsOpen(true)}
         onSecrets={() => setSecretsOpen(true)}
+        narrow={narrow}
       />
 
       {podError && <PodErrorBanner message={podError} />}
 
       <div ref={container} className="flex min-h-0 flex-1">
         {chatOpen && (
-          <>
-            <div style={{ width: `${split}%` }} className="min-w-0">
-              <ChatPanel />
-            </div>
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              className="w-px shrink-0 cursor-col-resize bg-line transition-colors hover:bg-accent"
-              // Widen the grab target without widening the visual line.
-              style={{ boxShadow: "0 0 0 3px transparent" }}
-            />
-          </>
+          <div
+            style={narrow ? undefined : { width: `${split}%` }}
+            className={narrow ? "min-w-0 flex-1" : "min-w-0"}
+          >
+            <ChatPanel />
+          </div>
         )}
 
-        <div className="min-w-0 flex-1">
-          {/* All three stay mounted: the terminal keeps its scrollback and the
-              preview iframe keeps its page state across tab switches. */}
-          <div className={tab === "preview" ? "h-full" : "hidden"}>
-            <PreviewPanel />
+        {!narrow && chatOpen && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            className="w-px shrink-0 cursor-col-resize bg-line transition-colors hover:bg-accent"
+          />
+        )}
+
+        {showWorkspace && (
+          <div className="min-w-0 flex-1">
+            {/* Panels stay mounted so the preview iframe keeps its page state
+                and the shell keeps its scrollback across tab switches. */}
+            <div className={tab === "preview" ? "h-full" : "hidden"}>
+              <PreviewPanel />
+            </div>
+            {visited.has("code") && (
+              <div className={tab === "code" ? "h-full" : "hidden"}>
+                <Suspense fallback={<PanelFallback />}>
+                  <EditorPanel />
+                </Suspense>
+              </div>
+            )}
+            {visited.has("shell") && (
+              <div className={tab === "shell" ? "h-full" : "hidden"}>
+                <Suspense fallback={<PanelFallback />}>
+                  <ShellPanel />
+                </Suspense>
+              </div>
+            )}
           </div>
-          {visited.has("code") && (
-            <div className={tab === "code" ? "h-full" : "hidden"}>
-              <Suspense fallback={<PanelFallback />}>
-                <EditorPanel />
-              </Suspense>
-            </div>
-          )}
-          {visited.has("shell") && (
-            <div className={tab === "shell" ? "h-full" : "hidden"}>
-              <Suspense fallback={<PanelFallback />}>
-                <ShellPanel />
-              </Suspense>
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
@@ -181,11 +200,16 @@ function PodErrorBanner({ message }: { message: string }) {
       <button
         type="button"
         onClick={() => void store.boot()}
-        className="rounded border border-bad/40 px-2 py-0.5 transition-colors hover:bg-bad/20"
+        className="shrink-0 border border-bad/40 px-2 py-0.5 transition-colors hover:bg-bad/20"
       >
         Retry
       </button>
-      <button type="button" onClick={() => setDismissed(true)} title="Dismiss">
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        title="Dismiss"
+        className="shrink-0"
+      >
         <IconX size={13} />
       </button>
     </div>
