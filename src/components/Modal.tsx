@@ -34,17 +34,17 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
         className="max-h-[76vh] overflow-y-auto border border-line bg-elevated shadow-2xl"
       >
-        <div className="flex items-center border-b border-line px-4 py-2.5">
-          <h2 className="font-serif text-sm">{title}</h2>
+        <div className="flex items-center border-b border-line px-4 py-3">
+          <h2 className="font-serif text-[16px] font-semibold">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             className="ml-auto text-faint transition-colors hover:text-ink"
           >
-            <IconX size={14} />
+            <IconX size={15} />
           </button>
         </div>
-        <div className="px-4 py-4">{children}</div>
+        <div className="px-4 py-5">{children}</div>
       </div>
     </div>
   );
@@ -72,7 +72,7 @@ export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className="w-full border border-line bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink outline-none transition-colors focus:border-accent placeholder:text-faint"
+      className="w-full border border-line bg-canvas px-3 py-2 font-mono text-sm text-ink outline-none transition-colors focus:border-accent placeholder:text-faint"
     />
   );
 }

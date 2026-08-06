@@ -70,23 +70,23 @@ export function UpgradeDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="Use your own API key" onClose={onClose} width={540}>
-      <p className="mb-4 text-xs text-muted">
+      <p className="mb-5 text-[13px] text-muted">
         Right now you share this deployment's keys, and its rate limits, with
         everyone else using it. Add your own and it gets tried first, giving you
         that provider's full free quota. All of these have a free tier with no
         card required.
       </p>
 
-      <div className="mb-5">
+      <div className="mb-6">
         {PROVIDERS.map((p) => (
-          <label key={p.id} className="mb-3 block">
+          <label key={p.id} className="mb-4 block">
             <span className="flex items-baseline justify-between">
-              <span className="text-xs font-medium text-ink">{p.label}</span>
+              <span className="text-[13px] font-medium text-ink">{p.label}</span>
               <a
                 href={p.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] text-accent hover:underline"
+                className="text-[12px] text-accent hover:underline"
               >
                 {p.where}
               </a>
@@ -106,24 +106,24 @@ export function UpgradeDialog({ onClose }: { onClose: () => void }) {
         ))}
       </div>
 
-      <p className="mb-4 text-[11px] text-faint">
+      <p className="mb-5 text-[12px] text-faint">
         Stored in this browser only. Keys are sent with each request so the
         server can call the provider on your behalf; they are never logged or
         saved server-side.
       </p>
 
-      <div className="flex items-center gap-2 border-t border-line pt-4">
+      <div className="flex items-center gap-2 border-t border-line pt-5">
         <button
           type="button"
           onClick={save}
-          className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+          className="flex h-8 items-center rounded-lg bg-accent px-4 text-sm font-medium text-white transition-opacity hover:opacity-90"
         >
           Save keys
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg px-3 py-1.5 text-xs text-muted transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-8 items-center rounded-lg px-4 text-sm text-muted transition-colors hover:bg-hover hover:text-ink"
         >
           Cancel
         </button>
