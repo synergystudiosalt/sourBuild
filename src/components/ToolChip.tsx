@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ToolCall } from "../lib/types";
+import type { DiffLine } from "../lib/diff";
 import {
   IconChevron,
   IconFile,
@@ -32,6 +33,34 @@ function ToolIcon({ name }: { name: ToolCall["name"] }) {
     default:
       return <IconFile size={12} />;
   }
+}
+
+/** Unified diff, gutter line numbers on the left. */
+function DiffView({ lines }: { lines: DiffLine[] }) {
+  return (
+    <div className="mt-px max-h-80 overflow-auto border-l-2 border-line bg-canvas py-1 font-mono text-[11px] leading-relaxed">
+      {lines.map((line, i) => (
+        <div
+          key={i}
+          className={`flex ${
+            line.kind === "add"
+              ? "bg-good/10 text-good"
+              : line.kind === "remove"
+                ? "bg-bad/10 text-bad"
+                : "text-faint"
+          }`}
+        >
+          <span className="w-9 shrink-0 pr-2 text-right text-faint select-none">
+            {line.number || ""}
+          </span>
+          <span className="w-3 shrink-0 select-none">
+            {line.kind === "add" ? "+" : line.kind === "remove" ? "−" : " "}
+          </span>
+          <span className="pr-3 whitespace-pre-wrap">{line.text || " "}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** One tool invocation: a single line, expandable to its output. */
@@ -95,11 +124,14 @@ export function ToolChip({ call }: { call: ToolCall }) {
         )}
       </button>
 
-      {open && call.result && (
-        <pre className="mt-px max-h-80 overflow-auto border-l-2 border-line bg-canvas px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-muted">
-          {call.result}
-        </pre>
-      )}
+      {open &&
+        (call.diff?.length ? (
+          <DiffView lines={call.diff} />
+        ) : call.result ? (
+          <pre className="mt-px max-h-80 overflow-auto border-l-2 border-line bg-canvas px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-muted">
+            {call.result}
+          </pre>
+        ) : null)}
     </div>
   );
 }

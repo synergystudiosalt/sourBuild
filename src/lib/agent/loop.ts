@@ -1,4 +1,5 @@
 import type { ModelTier, ToolName, WireMessage, WireToolCall } from "../types";
+import type { DiffLine } from "../diff";
 import { SYSTEM_PROMPT, TOOL_SCHEMAS, runTool, type ToolContext } from "./tools";
 
 /** Stops a confused model from looping forever on the user's dime. */
@@ -20,6 +21,7 @@ export interface AgentEvents {
       subject: string;
       added?: number;
       removed?: number;
+      diff?: DiffLine[];
       isError?: boolean;
     },
   ) => void;

@@ -1,5 +1,7 @@
 /** Shared vocabulary for the workspace, the agent, and the runtime. */
 
+import type { DiffLine } from "./diff";
+
 export type ProviderId = "gemini" | "cerebras" | "groq" | "mistral";
 
 /** What the model is asked to do, mapped to a provider/model pair server-side. */
@@ -43,6 +45,8 @@ export interface ToolCall {
   /** Line counts for file writes, so the chip can show `+42 −3`. */
   added?: number;
   removed?: number;
+  /** Line diff for write_file, rendered when the chip is expanded. */
+  diff?: DiffLine[];
 }
 
 export type MessageBlock =

@@ -1,5 +1,6 @@
 import { Pod, PROJECT_DIR } from "../runtime/pod";
 import type { ToolName } from "../types";
+import { countChanges, diffLines, type DiffLine } from "../diff";
 
 /** JSON-schema tool definitions sent to the model. */
 export const TOOL_SCHEMAS = [
@@ -107,6 +108,8 @@ export interface ToolOutcome {
   subject: string;
   added?: number;
   removed?: number;
+  /** Present for write_file, so the chat chip can show the change. */
+  diff?: DiffLine[];
   isError?: boolean;
 }
 
@@ -141,13 +144,14 @@ export async function runTool(
       await pod.writeFile(path, contents);
       ctx.onFilesChanged();
 
-      const before = previous ? previous.split("\n").length : 0;
-      const after = contents.split("\n").length;
+      const diff = diffLines(previous, contents);
+      const { added, removed } = countChanges(diff);
       return {
         subject: path,
-        result: `Wrote ${path} (${after} lines).`,
-        added: Math.max(0, after - before),
-        removed: Math.max(0, before - after),
+        result: `Wrote ${path} (${contents.split("\n").length} lines).`,
+        added,
+        removed,
+        diff,
       };
     }
 

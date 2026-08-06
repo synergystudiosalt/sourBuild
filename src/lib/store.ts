@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Pod, shellQuote } from "./runtime/pod";
 import { createZip, downloadBlob } from "./zip";
+import type { DiffLine } from "./diff";
 import {
   createCheckpoint,
   deleteCheckpoint,
@@ -152,7 +153,10 @@ export class Store {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
-          messages: this.state.messages.slice(-60),
+          // Diffs are dropped: they're the bulkiest part of a message and
+          // would blow the storage quota within a few sessions. The +/− counts
+          // survive, so a restored transcript still reads correctly.
+          messages: this.state.messages.slice(-60).map(stripDiffs),
           history: this.history.slice(-80),
           tier: this.state.tier,
         }),
@@ -698,6 +702,7 @@ export class Store {
       subject: string;
       added?: number;
       removed?: number;
+      diff?: DiffLine[];
       isError?: boolean;
     },
   ) {
@@ -717,6 +722,7 @@ export class Store {
                     subject: outcome.subject || b.call.subject,
                     added: outcome.added,
                     removed: outcome.removed,
+                    diff: outcome.diff,
                   },
                 }
               : b,
@@ -725,6 +731,21 @@ export class Store {
       }),
     });
   }
+}
+
+/** Copy of a message with tool diffs removed, for persistence. */
+function stripDiffs(message: ChatMessage): ChatMessage {
+  if (!message.blocks.some((b) => b.kind === "tool" && b.call.diff)) {
+    return message;
+  }
+  return {
+    ...message,
+    blocks: message.blocks.map((b) =>
+      b.kind === "tool" && b.call.diff
+        ? { ...b, call: { ...b.call, diff: undefined } }
+        : b,
+    ),
+  };
 }
 
 /** Short chip label derived from the tool's arguments. */
