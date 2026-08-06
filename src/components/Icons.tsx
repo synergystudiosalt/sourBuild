@@ -182,6 +182,90 @@ export const IconFilePlus = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
+export const IconChevronsRight = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <path d="m6 17 5-5-5-5M13 17l5-5-5-5" />
+  </svg>
+);
+
+export const IconCircleDot = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="3.2" fill="currentColor" />
+  </svg>
+);
+
+export const IconMic = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </svg>
+);
+
+export const IconFrame = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <path d="M4 8h16M4 16h16M8 4v16M16 4v16" />
+  </svg>
+);
+
+export const IconClock = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+
+export const IconCheckCircle = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8 12 2.5 2.5L16 9.5" />
+  </svg>
+);
+
+export const IconGlobe = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18" />
+  </svg>
+);
+
+export const IconLink = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" />
+    <path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" />
+  </svg>
+);
+
+export const IconPerson = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M5 20a7 7 0 0 1 14 0" />
+  </svg>
+);
+
+export const IconPhone = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <rect x="7" y="3" width="10" height="18" rx="2" />
+    <path d="M11 18h2" />
+  </svg>
+);
+
+export const IconSidebar = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M15 4v16" />
+  </svg>
+);
+
+export const IconSquares = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <rect x="3" y="3" width="7" height="7" />
+    <rect x="14" y="3" width="7" height="7" />
+    <rect x="3" y="14" width="7" height="7" />
+    <rect x="14" y="14" width="7" height="7" />
+  </svg>
+);
+
 export const IconSpinner =({ size = 16, className }: IconProps) => (
   <svg {...base(size, className)} className={`animate-spin ${className ?? ""}`}>
     <path d="M12 3a9 9 0 1 0 9 9" />
