@@ -65,7 +65,7 @@ export function TopBar({
   ];
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-canvas px-2.5">
+    <header className="flex shrink-0 items-center gap-3 border-b border-line bg-canvas px-3" style={{ height: '52px' }}>
       <span className="shrink-0 text-ink">
         <Logo size={19} active={working} />
       </span>
@@ -77,21 +77,21 @@ export function TopBar({
           type="button"
           onClick={onUpgrade}
           title="Use your own API key for full rate limits"
-          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-white transition-opacity hover:opacity-90"
         >
-          <IconSpark size={13} />
+          <IconSpark size={14} />
           Upgrade
         </button>
       )}
 
-      <div className="ml-auto flex min-w-0 items-center gap-1">
+      <div className="ml-auto flex min-w-0 items-center gap-1.5">
         <button
           type="button"
           title="Tools"
           onClick={onCheckpoints}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-muted transition-colors hover:bg-hover hover:text-ink"
         >
-          <IconWrench size={14} />
+          <IconWrench size={15} />
           <span className="hidden sm:inline">Tools</span>
         </button>
 
@@ -121,9 +121,9 @@ export function TopBar({
           type="button"
           title="New tab"
           onClick={() => onTab("preview")}
-          className="shrink-0 rounded-lg p-1.5 text-faint transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors hover:bg-hover hover:text-ink"
         >
-          <IconPlus size={15} />
+          <IconPlus size={16} />
         </button>
 
         <button
@@ -134,17 +134,17 @@ export function TopBar({
               new KeyboardEvent("keydown", { key: "k", ctrlKey: true }),
             )
           }
-          className="shrink-0 rounded-lg p-1.5 text-faint transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors hover:bg-hover hover:text-ink"
         >
-          <IconSearch size={15} />
+          <IconSearch size={16} />
         </button>
 
         <button
           type="button"
           onClick={onPublish}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-hover"
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-sm text-ink transition-colors hover:bg-hover"
         >
-          <IconMonitor size={13} className="text-muted" />
+          <IconMonitor size={14} className="text-muted" />
           {previews.length > 0 ? "Republish" : "Publish"}
         </button>
 
@@ -154,9 +154,9 @@ export function TopBar({
             target="_blank"
             rel="noopener noreferrer"
             title="Open the live URL"
-            className="shrink-0 rounded-lg p-1.5 text-faint transition-colors hover:bg-hover hover:text-ink"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors hover:bg-hover hover:text-ink"
           >
-            <IconLink size={15} />
+            <IconLink size={16} />
           </a>
         )}
 
@@ -164,13 +164,13 @@ export function TopBar({
           type="button"
           title={chatOpen ? "Hide chat (⌘B)" : "Show chat (⌘B)"}
           onClick={onToggleChat}
-          className={`shrink-0 rounded-lg border p-1.5 transition-colors ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
             chatOpen
               ? "border-line text-ink"
               : "border-transparent text-faint hover:bg-hover"
           }`}
         >
-          <IconPanel size={15} />
+          <IconPanel size={16} />
         </button>
       </div>
     </header>
@@ -199,7 +199,7 @@ function ProjectMenu({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-sm font-medium transition-colors hover:bg-hover"
+        className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[15px] font-medium transition-colors hover:bg-hover"
       >
         sourBuild
         <IconChevron size={14} className="text-faint" />
@@ -215,9 +215,9 @@ function ProjectMenu({
                 run();
                 setOpen(false);
               }}
-              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs text-ink transition-colors hover:bg-hover"
+              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition-colors hover:bg-hover"
             >
-              <Icon size={14} className="text-faint" />
+              <Icon size={15} className="text-faint" />
               {label}
             </button>
           ))}
@@ -243,13 +243,13 @@ function TabButton({
       type="button"
       onClick={onClick}
       title={label}
-      className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors ${
+      className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors ${
         active
           ? "border border-line bg-elevated text-ink shadow-sm"
           : "border border-transparent text-muted hover:bg-hover hover:text-ink"
       }`}
     >
-      <Icon size={14} />
+      <Icon size={15} />
       {label}
     </button>
   );

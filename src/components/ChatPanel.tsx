@@ -87,11 +87,11 @@ function PublishedRow() {
   const at = checkpoints.at(-1)?.createdAt;
 
   return (
-    <div className="mb-3">
+    <div className="mb-4">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-elevated px-3 py-2.5 text-left transition-colors hover:bg-hover"
+        className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-elevated px-3.5 py-3 text-left transition-colors hover:bg-hover"
       >
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-good/12 text-good">
           <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden>
@@ -105,7 +105,7 @@ function PublishedRow() {
             />
           </svg>
         </span>
-        <span className="min-w-0 flex-1 truncate text-sm text-ink">
+        <span className="min-w-0 flex-1 truncate text-[15px] text-ink">
           Your app is running{at ? ` — started ${relativeTime(at)}` : ""}
         </span>
         <IconChevron
@@ -127,18 +127,18 @@ const STARTERS = [
 function EmptyState() {
   return (
     <div className="mx-auto flex h-full max-w-sm flex-col items-center justify-center text-center">
-      <AgentAvatar size={46} />
-      <h1 className="mt-4 text-xl font-semibold">What should we build?</h1>
-      <p className="mt-1 text-sm text-muted">
+      <AgentAvatar size={50} />
+      <h1 className="mt-4 text-xl font-semibold text-ink">What should we build?</h1>
+      <p className="mt-2 text-[15px] text-muted">
         It gets written, installed and run right here in your browser.
       </p>
-      <div className="mt-6 flex w-full flex-col gap-1.5">
+      <div className="mt-7 flex w-full flex-col gap-2">
         {STARTERS.map((s) => (
           <button
             key={s}
             type="button"
             onClick={() => void store.send(s)}
-            className="rounded-xl border border-line bg-elevated px-3 py-2.5 text-left text-sm text-muted transition-colors hover:bg-hover hover:text-ink"
+            className="rounded-xl border border-line bg-elevated px-3.5 py-3 text-left text-[15px] text-muted transition-colors hover:bg-hover hover:text-ink"
           >
             {s}
           </button>
