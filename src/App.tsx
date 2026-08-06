@@ -4,6 +4,9 @@ import { PreviewPanel } from "./components/PreviewPanel";
 import { TopBar, type WorkspaceTab } from "./components/TopBar";
 import { store, useStore } from "./lib/store";
 import { IconSpinner, IconX } from "./components/Icons";
+import { CheckpointsDialog } from "./components/CheckpointsDialog";
+import { CommandPalette } from "./components/CommandPalette";
+import { SecretsDialog } from "./components/SecretsDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Toasts } from "./components/Toasts";
 
@@ -12,8 +15,8 @@ import { Toasts } from "./components/Toasts";
 const EditorPanel = lazy(() =>
   import("./components/EditorPanel").then((m) => ({ default: m.EditorPanel })),
 );
-const TerminalPanel = lazy(() =>
-  import("./components/TerminalPanel").then((m) => ({ default: m.TerminalPanel })),
+const ShellPanel = lazy(() =>
+  import("./components/ShellPanel").then((m) => ({ default: m.ShellPanel })),
 );
 
 function PanelFallback() {
@@ -38,6 +41,9 @@ export default function App() {
   }, []);
   const [chatOpen, setChatOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [checkpointsOpen, setCheckpointsOpen] = useState(false);
+  const [secretsOpen, setSecretsOpen] = useState(false);
   const [split, setSplit] = useState(42); // chat width, percent
   const container = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -48,6 +54,31 @@ export default function App() {
     if (previews.length > seen.current) setTab("preview");
     seen.current = previews.length;
   }, [previews.length]);
+
+  // Global shortcuts. ⌘S saves the open file rather than the browser page;
+  // CodeMirror handles it when focused, this covers everywhere else.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+
+      if (e.key === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      } else if (e.key === "s") {
+        e.preventDefault();
+        void store.saveAll();
+      } else if (e.key === "b") {
+        e.preventDefault();
+        setChatOpen((v) => !v);
+      } else if (e.key === ",") {
+        e.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const onPointerDown = useCallback((e: React.PointerEvent) => {
     dragging.current = true;
@@ -75,6 +106,8 @@ export default function App() {
         onToggleChat={() => setChatOpen((v) => !v)}
         onSettings={() => setSettingsOpen(true)}
         onDownload={() => void store.downloadProject()}
+        onCheckpoints={() => setCheckpointsOpen(true)}
+        onSecrets={() => setSecretsOpen(true)}
       />
 
       {podError && <PodErrorBanner message={podError} />}
@@ -114,7 +147,7 @@ export default function App() {
           {visited.has("shell") && (
             <div className={tab === "shell" ? "h-full" : "hidden"}>
               <Suspense fallback={<PanelFallback />}>
-                <TerminalPanel />
+                <ShellPanel />
               </Suspense>
             </div>
           )}
@@ -122,6 +155,17 @@ export default function App() {
       </div>
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {checkpointsOpen && (
+        <CheckpointsDialog onClose={() => setCheckpointsOpen(false)} />
+      )}
+      {secretsOpen && <SecretsDialog onClose={() => setSecretsOpen(false)} />}
+      {paletteOpen && (
+        <CommandPalette
+          onClose={() => setPaletteOpen(false)}
+          onTab={selectTab}
+          onSettings={() => setSettingsOpen(true)}
+        />
+      )}
       <Toasts />
     </div>
   );

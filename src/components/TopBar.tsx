@@ -3,6 +3,8 @@ import { Wordmark } from "./Logo";
 import {
   IconCode,
   IconDownload,
+  IconHistory,
+  IconKey,
   IconMonitor,
   IconPanel,
   IconSettings,
@@ -24,6 +26,8 @@ export function TopBar({
   onToggleChat,
   onSettings,
   onDownload,
+  onCheckpoints,
+  onSecrets,
 }: {
   tab: WorkspaceTab;
   onTab: (t: WorkspaceTab) => void;
@@ -31,6 +35,8 @@ export function TopBar({
   onToggleChat: () => void;
   onSettings: () => void;
   onDownload: () => void;
+  onCheckpoints: () => void;
+  onSecrets: () => void;
 }) {
   const { busy, phase } = useStore();
   const working = busy || phase === "booting";
@@ -61,7 +67,23 @@ export function TopBar({
       <div className="ml-auto flex items-center">
         <button
           type="button"
-          title="Download project (⌘S)"
+          title="Secrets"
+          onClick={onSecrets}
+          className="p-1.5 text-faint transition-colors hover:text-ink"
+        >
+          <IconKey size={15} />
+        </button>
+        <button
+          type="button"
+          title="Checkpoints"
+          onClick={onCheckpoints}
+          className="p-1.5 text-faint transition-colors hover:text-ink"
+        >
+          <IconHistory size={15} />
+        </button>
+        <button
+          type="button"
+          title="Download project"
           onClick={onDownload}
           className="p-1.5 text-faint transition-colors hover:text-ink"
         >

@@ -1,6 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { Pod, shellQuote } from "./runtime/pod";
 import { createZip, downloadBlob } from "./zip";
+import {
+  createCheckpoint,
+  deleteCheckpoint,
+  listCheckpoints,
+  restoreCheckpoint,
+  type Checkpoint,
+} from "./runtime/checkpoints";
 import { runAgent } from "./agent/loop";
 import { browserpodKey, getSettings } from "./settings";
 import type {
@@ -40,6 +47,7 @@ export interface AppState {
   activePreview: string | null;
   tier: ModelTier;
   busy: boolean;
+  checkpoints: Checkpoint[];
 }
 
 const STORAGE_KEY = "sourbuild.workspace.v1";
@@ -67,6 +75,7 @@ export class Store {
     activePreview: null,
     tier: "balanced",
     busy: false,
+    checkpoints: [],
   };
 
   private listeners = new Set<() => void>();
@@ -81,6 +90,7 @@ export class Store {
   constructor() {
     this.pod = new Pod(browserpodKey, "sourbuild-project");
     this.restore();
+    this.state = { ...this.state, checkpoints: listCheckpoints() };
 
     this.pod.onPortal(({ url, port }) => this.addPreview(url, port));
   }
@@ -406,6 +416,37 @@ export class Store {
     this.toast(`Downloaded ${entries.length} files.`, "success");
   }
 
+  /* ---------------------------------------------------------------- *
+   * checkpoints
+   * ---------------------------------------------------------------- */
+
+  refreshCheckpoints() {
+    this.set({ checkpoints: listCheckpoints() });
+  }
+
+  async restoreCheckpoint(id: string) {
+    this.toast("Restoring checkpoint…");
+    const ok = await restoreCheckpoint(this.pod, id);
+    if (!ok) {
+      this.toast("Could not restore that checkpoint.", "error");
+      return;
+    }
+    await this.refreshFiles();
+    await this.syncOpenBuffers();
+    this.toast("Checkpoint restored.", "success");
+  }
+
+  async deleteCheckpoint(id: string) {
+    await deleteCheckpoint(this.pod, id);
+    this.refreshCheckpoints();
+  }
+
+  async snapshot(label: string) {
+    const entry = await createCheckpoint(this.pod, label);
+    if (entry) this.refreshCheckpoints();
+    return entry;
+  }
+
   setTier(tier: ModelTier) {
     this.set({ tier });
     this.persist();
@@ -462,6 +503,12 @@ export class Store {
         this.finishTurn(assistantMessage.id, startedAt, this.state.podError);
         return;
       }
+    }
+
+    // Snapshot before the agent touches anything, so this turn is reversible.
+    // Best-effort: a failed snapshot shouldn't block the user's request.
+    if (this.state.files.length > 0) {
+      await this.snapshot(text.slice(0, 60)).catch(() => null);
     }
 
     try {

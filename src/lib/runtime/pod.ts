@@ -1,6 +1,6 @@
 import { BrowserPod } from "browserpod";
 import type { FileNode } from "../types";
-import { getSettings } from "../settings";
+import { getSettings, secretsAsEnv } from "../settings";
 
 /**
  * Thin wrapper over a BrowserPod instance.
@@ -202,7 +202,13 @@ export class Pod {
             terminal,
             cwd,
             echo: false,
-            env: ["HOME=/root", "TERM=xterm-256color", "CI=1", "FORCE_COLOR=0"],
+            env: [
+              "HOME=/root",
+              "TERM=xterm-256color",
+              "CI=1",
+              "FORCE_COLOR=0",
+              ...secretsAsEnv(),
+            ],
           }),
         )
         .catch((err) => finish(() => reject(err)));
@@ -217,7 +223,7 @@ export class Pod {
       terminal,
       cwd: PROJECT_DIR,
       echo: true,
-      env: ["HOME=/root", "TERM=xterm-256color"],
+      env: ["HOME=/root", "TERM=xterm-256color", ...secretsAsEnv()],
     });
   }
 

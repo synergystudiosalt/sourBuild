@@ -61,3 +61,40 @@ export function updateSettings(patch: Partial<Settings>) {
 export function browserpodKey(): string {
   return getSettings().browserpodKey || (import.meta.env.VITE_BROWSERPOD_KEY ?? "");
 }
+
+/* ------------------------------------------------------------------ *
+ * Secrets
+ *
+ * Environment variables for the user's own app (Stripe keys, API tokens).
+ * Kept apart from settings so they are never bundled into an export, and
+ * injected into the Pod's process environment rather than written to disk.
+ * ------------------------------------------------------------------ */
+
+const SECRETS_KEY = "sourbuild.secrets.v1";
+
+export type Secrets = Record<string, string>;
+
+export function getSecrets(): Secrets {
+  try {
+    return JSON.parse(localStorage.getItem(SECRETS_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function setSecrets(secrets: Secrets) {
+  try {
+    localStorage.setItem(SECRETS_KEY, JSON.stringify(secrets));
+  } catch {
+    /* non-fatal */
+  }
+  for (const fn of listeners) fn();
+}
+
+/** `KEY=value` pairs in the form BrowserPod's `run` expects. */
+export function secretsAsEnv(): string[] {
+  return Object.entries(getSecrets())
+    // A name with '=' or whitespace would corrupt the env array.
+    .filter(([name]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+    .map(([name, value]) => `${name}=${value}`);
+}
