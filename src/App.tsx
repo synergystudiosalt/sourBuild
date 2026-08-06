@@ -7,6 +7,7 @@ import { useIsNarrow } from "./lib/useMediaQuery";
 import { IconSpinner, IconX } from "./components/Icons";
 import { CheckpointsDialog } from "./components/CheckpointsDialog";
 import { CommandPalette } from "./components/CommandPalette";
+import { PublishDialog } from "./components/PublishDialog";
 import { SecretsDialog } from "./components/SecretsDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Toasts } from "./components/Toasts";
@@ -43,6 +44,7 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [checkpointsOpen, setCheckpointsOpen] = useState(false);
   const [secretsOpen, setSecretsOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const [split, setSplit] = useState(42); // chat width, percent
   const container = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -122,6 +124,7 @@ export default function App() {
         onDownload={() => void store.downloadProject()}
         onCheckpoints={() => setCheckpointsOpen(true)}
         onSecrets={() => setSecretsOpen(true)}
+        onPublish={() => setPublishOpen(true)}
         narrow={narrow}
       />
 
@@ -178,6 +181,7 @@ export default function App() {
         <CheckpointsDialog onClose={() => setCheckpointsOpen(false)} />
       )}
       {secretsOpen && <SecretsDialog onClose={() => setSecretsOpen(false)} />}
+      {publishOpen && <PublishDialog onClose={() => setPublishOpen(false)} />}
       {paletteOpen && (
         <CommandPalette
           onClose={() => setPaletteOpen(false)}

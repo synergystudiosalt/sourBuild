@@ -30,6 +30,7 @@ export function TopBar({
   onDownload,
   onCheckpoints,
   onSecrets,
+  onPublish,
   narrow,
 }: {
   tab: WorkspaceTab;
@@ -40,6 +41,7 @@ export function TopBar({
   onDownload: () => void;
   onCheckpoints: () => void;
   onSecrets: () => void;
+  onPublish: () => void;
   narrow: boolean;
 }) {
   const { busy, phase } = useStore();
@@ -87,7 +89,15 @@ export function TopBar({
         ))}
       </nav>
 
-      <div className="ml-auto flex shrink-0 items-center">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={onPublish}
+          className="border border-line px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent"
+        >
+          Publish
+        </button>
+
         {narrow ? (
           <OverflowMenu actions={actions} />
         ) : (

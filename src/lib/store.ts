@@ -386,6 +386,91 @@ export class Store {
     await this.refreshFiles();
   }
 
+  /**
+   * Runs the project's build and downloads the output directory.
+   *
+   * This is the honest half of "publish": a static bundle that drops straight
+   * into Cloudflare Pages. A running Node server can't be hosted for free —
+   * its only public address is the Portal URL, which lives as long as the tab.
+   */
+  async publish(): Promise<{ ok: boolean; detail: string }> {
+    if (!this.pod.isBooted) {
+      return { ok: false, detail: "The sandbox isn't running yet." };
+    }
+
+    let pkg: { scripts?: Record<string, string> } = {};
+    try {
+      pkg = JSON.parse(await this.pod.readFile("package.json"));
+    } catch {
+      return {
+        ok: false,
+        detail: "No package.json found, so there's no build to run.",
+      };
+    }
+
+    if (!pkg.scripts?.build) {
+      return {
+        ok: false,
+        detail:
+          "This project has no `build` script. Static files can still be " +
+          "downloaded with Download project.",
+      };
+    }
+
+    this.toast("Running the build…");
+    const { exitCode, output } = await this.pod.exec("npm run build", {
+      onOutput: this.writeTerminal,
+      timeoutMs: 10 * 60_000,
+    });
+    if (exitCode !== 0) {
+      return { ok: false, detail: `The build failed.\n\n${output.slice(-1200)}` };
+    }
+
+    // Vite writes dist/, Next and CRA write build/, some tools write out/.
+    const candidates = ["dist", "build", "out", "public"];
+    let outputDir: string | null = null;
+    for (const dir of candidates) {
+      if (await this.pod.exists(dir)) {
+        outputDir = dir;
+        break;
+      }
+    }
+    if (!outputDir) {
+      return {
+        ok: false,
+        detail: `The build succeeded but no output directory (${candidates.join(", ")}) was found.`,
+      };
+    }
+
+    const { output: listing } = await this.pod.exec(
+      `find ${shellQuote(outputDir)} -type f | head -500`,
+    );
+    const paths = listing.split("\n").map((l) => l.trim()).filter(Boolean);
+
+    const entries = [];
+    for (const path of paths) {
+      try {
+        entries.push({
+          // Strip the output dir so the zip unpacks as a site root.
+          path: path.slice(outputDir.length + 1),
+          contents: await this.pod.readFile(path),
+        });
+      } catch {
+        // Binary assets can't round-trip through the text file API.
+      }
+    }
+
+    if (entries.length === 0) {
+      return { ok: false, detail: `${outputDir}/ came out empty.` };
+    }
+
+    downloadBlob(createZip(entries), "sourbuild-site.zip");
+    return {
+      ok: true,
+      detail: `Built ${outputDir}/ and downloaded ${entries.length} files as sourbuild-site.zip.`,
+    };
+  }
+
   /** Zips every project file and hands it to the browser. */
   async downloadProject() {
     if (!this.pod.isBooted) {
