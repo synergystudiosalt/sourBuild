@@ -26,17 +26,17 @@ export function PreviewPanel() {
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-canvas">
-      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line px-2">
+      <div className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line px-3">
         <div className="relative shrink-0">
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
             disabled={previews.length === 0}
-            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-ink transition-colors hover:bg-hover disabled:text-faint"
+            className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-ink transition-colors hover:bg-hover disabled:text-faint"
           >
-            <IconMonitor size={14} className="text-muted" />
+            <IconMonitor size={15} className="text-muted" />
             {active ? active.title : "Preview"}
-            <IconChevron size={12} className="text-faint" />
+            <IconChevron size={13} className="text-faint" />
           </button>
 
           {menuOpen && previews.length > 0 && (
@@ -46,7 +46,7 @@ export function PreviewPanel() {
                 {previews.map((p) => (
                   <div
                     key={p.id}
-                    className={`group flex items-center gap-2 px-3 py-1.5 text-xs transition-colors hover:bg-hover ${
+                    className={`group flex items-center gap-2 px-3 py-2 text-[13px] transition-colors hover:bg-hover ${
                       p.id === activePreview ? "text-accent" : "text-ink"
                     }`}
                   >
@@ -66,7 +66,7 @@ export function PreviewPanel() {
                       onClick={() => store.closePreview(p.id)}
                       className="text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:text-ink"
                     >
-                      <IconX size={11} />
+                      <IconX size={12} />
                     </button>
                   </div>
                 ))}
@@ -83,29 +83,29 @@ export function PreviewPanel() {
               type="button"
               disabled
               title="Back (unavailable for cross-origin previews)"
-              className="shrink-0 rounded-lg p-1.5 text-faint opacity-40"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-faint opacity-40"
             >
-              <IconBack size={15} />
+              <IconBack size={16} />
             </button>
             <button
               type="button"
               disabled
               title="Forward (unavailable for cross-origin previews)"
-              className="shrink-0 rounded-lg p-1.5 text-faint opacity-40"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-faint opacity-40"
             >
-              <IconForward size={15} />
+              <IconForward size={16} />
             </button>
             <button
               type="button"
               title="Reload"
               onClick={() => setNonce((n) => n + 1)}
-              className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-hover hover:text-ink"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
             >
-              <IconReload size={15} />
+              <IconReload size={16} />
             </button>
 
-            <div className="mx-1 flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted">
-              <IconLink size={12} className="shrink-0 text-faint" />
+            <div className="mx-1 flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] text-muted">
+              <IconLink size={13} className="shrink-0 text-faint" />
               <span className="truncate font-mono">{active.url}</span>
             </div>
 
@@ -115,28 +115,28 @@ export function PreviewPanel() {
               onClick={() =>
                 store.toast("Open the preview in a new tab for devtools.")
               }
-              className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-hover hover:text-ink"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
             >
-              <IconWrench size={15} />
+              <IconWrench size={16} />
             </button>
             <button
               type="button"
               title={mobile ? "Desktop width" : "Mobile width"}
               onClick={() => setMobile((v) => !v)}
-              className={`shrink-0 rounded-lg p-1.5 transition-colors hover:bg-hover ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-hover ${
                 mobile ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"
               }`}
             >
-              <IconPhone size={15} />
+              <IconPhone size={16} />
             </button>
             <a
               href={active.url}
               target="_blank"
               rel="noopener noreferrer"
               title="Open in a new tab"
-              className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-hover hover:text-ink"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink"
             >
-              <IconExternal size={15} />
+              <IconExternal size={16} />
             </a>
           </>
         )}
@@ -154,20 +154,20 @@ export function PreviewPanel() {
             />
           </div>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm text-faint">
+          <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-[15px] text-faint">
             {phase === "booting" ? (
               <>
-                <AgentAvatar size={34} thinking />
+                <AgentAvatar size={38} thinking />
                 Booting the sandbox…
               </>
             ) : busy ? (
               <>
-                <AgentAvatar size={34} thinking />
+                <AgentAvatar size={38} thinking />
                 Waiting for a server…
               </>
             ) : (
               <>
-                <IconMonitor size={22} />
+                <IconMonitor size={24} />
                 Nothing running yet.
               </>
             )}
