@@ -5,7 +5,7 @@ import type { DiffLine } from "./diff";
 export type ProviderId = "gemini" | "cerebras" | "groq" | "mistral";
 
 /** What the model is asked to do, mapped to a provider/model pair server-side. */
-export type ModelTier = "economy" | "balanced" | "max";
+export type ModelTier = "lite" | "economy" | "powerhouse";
 
 export interface ModelOption {
   tier: ModelTier;
@@ -14,9 +14,13 @@ export interface ModelOption {
 }
 
 export const MODEL_OPTIONS: ModelOption[] = [
-  { tier: "economy", label: "Economy", hint: "Fastest. Good for small edits." },
-  { tier: "balanced", label: "Balanced", hint: "Default. Solid at most tasks." },
-  { tier: "max", label: "Max", hint: "Slowest, strongest reasoning." },
+  { tier: "lite", label: "Lite", hint: "Fastest. Small edits and quick fixes." },
+  { tier: "economy", label: "Economy", hint: "Default. Solid at most builds." },
+  {
+    tier: "powerhouse",
+    label: "PowerHouse",
+    hint: "Slowest, strongest reasoning.",
+  },
 ];
 
 /* ------------------------------------------------------------------ *
@@ -29,7 +33,9 @@ export type ToolName =
   | "list_files"
   | "delete_file"
   | "run_command"
-  | "start_dev_server";
+  | "start_dev_server"
+  /** Handled by the coordinator loop, not runTool — it spawns sub-agents. */
+  | "delegate";
 
 export type ToolStatus = "running" | "ok" | "error";
 
@@ -49,9 +55,22 @@ export interface ToolCall {
   diff?: DiffLine[];
 }
 
+/** One delegated worker, running its own tool loop against the same sandbox. */
+export interface SubAgentRun {
+  id: string;
+  title: string;
+  status: "running" | "ok" | "error";
+  /** Latest thing it did, shown as live progress. */
+  activity: string;
+  /** Tools it has run, for the progress meter. */
+  steps: number;
+  summary?: string;
+}
+
 export type MessageBlock =
   | { kind: "text"; text: string }
-  | { kind: "tool"; call: ToolCall };
+  | { kind: "tool"; call: ToolCall }
+  | { kind: "subagents"; batchId: string; runs: SubAgentRun[] };
 
 export interface ChatMessage {
   id: string;

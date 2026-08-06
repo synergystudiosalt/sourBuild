@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store";
-import { Logo, Wordmark } from "./Logo";
+import { hasOwnKey } from "../lib/settings";
+import { Logo } from "./Logo";
 import {
   IconChevron,
   IconCode,
   IconDownload,
   IconHistory,
   IconKey,
+  IconLink,
   IconMonitor,
   IconPanel,
+  IconPlus,
+  IconSearch,
   IconSettings,
+  IconSpark,
   IconTerminal,
+  IconWrench,
 } from "./Icons";
 
 export type WorkspaceTab = "preview" | "code" | "shell";
@@ -31,6 +37,7 @@ export function TopBar({
   onCheckpoints,
   onSecrets,
   onPublish,
+  onUpgrade,
   narrow,
 }: {
   tab: WorkspaceTab;
@@ -42,10 +49,13 @@ export function TopBar({
   onCheckpoints: () => void;
   onSecrets: () => void;
   onPublish: () => void;
+  onUpgrade: () => void;
   narrow: boolean;
 }) {
-  const { busy, phase } = useStore();
+  const { busy, phase, previews } = useStore();
   const working = busy || phase === "booting";
+  // With a personal key there is nothing left to upgrade to.
+  const ownKey = hasOwnKey();
 
   const actions = [
     { label: "Secrets", Icon: IconKey, run: onSecrets },
@@ -55,78 +65,165 @@ export function TopBar({
   ];
 
   return (
-    <header className="flex h-10 shrink-0 items-center border-b border-line bg-panel pr-1.5 pl-3">
-      {/* The mark simmers while the agent works — no separate status widget. */}
-      {narrow ? (
-        <span className="shrink-0 text-accent">
-          <Logo size={17} active={working} />
-        </span>
-      ) : (
-        <Wordmark active={working} />
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-canvas px-2.5">
+      <span className="shrink-0 text-ink">
+        <Logo size={19} active={working} />
+      </span>
+
+      <ProjectMenu actions={actions} />
+
+      {!narrow && !ownKey && (
+        <button
+          type="button"
+          onClick={onUpgrade}
+          title="Use your own API key for full rate limits"
+          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+        >
+          <IconSpark size={13} />
+          Upgrade
+        </button>
       )}
 
-      <nav className="ml-4 flex min-w-0 items-center overflow-x-auto">
-        {/* On a phone the panels are exclusive, so chat becomes a tab. */}
-        {narrow && (
-          <TabButton
-            label="Chat"
-            Icon={IconPanel}
-            active={chatOpen}
-            onClick={() => {
-              if (!chatOpen) onToggleChat();
-            }}
-          />
-        )}
-        {TABS.map(({ id, label, Icon }) => (
-          <TabButton
-            key={id}
-            label={label}
-            Icon={Icon}
-            // On a phone, an open chat means no workspace tab is current.
-            active={tab === id && !(narrow && chatOpen)}
-            onClick={() => onTab(id)}
-          />
-        ))}
-      </nav>
+      <div className="ml-auto flex min-w-0 items-center gap-1">
+        <button
+          type="button"
+          title="Tools"
+          onClick={onCheckpoints}
+          className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted transition-colors hover:bg-hover hover:text-ink"
+        >
+          <IconWrench size={14} />
+          <span className="hidden sm:inline">Tools</span>
+        </button>
 
-      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <nav className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+          {narrow && (
+            <TabButton
+              label="Chat"
+              Icon={IconPanel}
+              active={chatOpen}
+              onClick={() => {
+                if (!chatOpen) onToggleChat();
+              }}
+            />
+          )}
+          {TABS.map(({ id, label, Icon }) => (
+            <TabButton
+              key={id}
+              label={label}
+              Icon={Icon}
+              active={tab === id && !(narrow && chatOpen)}
+              onClick={() => onTab(id)}
+            />
+          ))}
+        </nav>
+
+        <button
+          type="button"
+          title="New tab"
+          onClick={() => onTab("preview")}
+          className="shrink-0 rounded-lg p-1.5 text-faint transition-colors hover:bg-hover hover:text-ink"
+        >
+          <IconPlus size={15} />
+        </button>
+
+        <button
+          type="button"
+          title="Search (⌘K)"
+          onClick={() =>
+            window.dispatchEvent(
+              new KeyboardEvent("keydown", { key: "k", ctrlKey: true }),
+            )
+          }
+          className="shrink-0 rounded-lg p-1.5 text-faint transition-colors hover:bg-hover hover:text-ink"
+        >
+          <IconSearch size={15} />
+        </button>
+
         <button
           type="button"
           onClick={onPublish}
-          className="border border-line px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent"
+          className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-hover"
         >
-          Publish
+          <IconMonitor size={13} className="text-muted" />
+          {previews.length > 0 ? "Republish" : "Publish"}
         </button>
 
-        {narrow ? (
-          <OverflowMenu actions={actions} />
-        ) : (
-          <>
-            {actions.map(({ label, Icon, run }) => (
-              <button
-                key={label}
-                type="button"
-                title={label}
-                onClick={run}
-                className="p-1.5 text-faint transition-colors hover:text-ink"
-              >
-                <Icon size={15} />
-              </button>
-            ))}
-            <button
-              type="button"
-              title={chatOpen ? "Hide chat (⌘B)" : "Show chat (⌘B)"}
-              onClick={onToggleChat}
-              className={`p-1.5 transition-colors hover:text-ink ${
-                chatOpen ? "text-muted" : "text-faint"
-              }`}
-            >
-              <IconPanel size={15} />
-            </button>
-          </>
+        {!narrow && previews.length > 0 && (
+          <a
+            href={previews.at(-1)!.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open the live URL"
+            className="shrink-0 rounded-lg p-1.5 text-faint transition-colors hover:bg-hover hover:text-ink"
+          >
+            <IconLink size={15} />
+          </a>
         )}
+
+        <button
+          type="button"
+          title={chatOpen ? "Hide chat (⌘B)" : "Show chat (⌘B)"}
+          onClick={onToggleChat}
+          className={`shrink-0 rounded-lg border p-1.5 transition-colors ${
+            chatOpen
+              ? "border-line text-ink"
+              : "border-transparent text-faint hover:bg-hover"
+          }`}
+        >
+          <IconPanel size={15} />
+        </button>
       </div>
     </header>
+  );
+}
+
+function ProjectMenu({
+  actions,
+}: {
+  actions: { label: string; Icon: typeof IconCode; run: () => void }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-sm font-medium transition-colors hover:bg-hover"
+      >
+        sourBuild
+        <IconChevron size={14} className="text-faint" />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border border-line bg-elevated py-1 shadow-lg">
+          {actions.map(({ label, Icon, run }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                run();
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs text-ink transition-colors hover:bg-hover"
+            >
+              <Icon size={14} className="text-faint" />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -145,65 +242,15 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex shrink-0 items-center gap-1.5 border-b px-3 py-2 text-xs transition-colors ${
+      title={label}
+      className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors ${
         active
-          ? "border-accent text-ink"
-          : "border-transparent text-faint hover:text-muted"
+          ? "border border-line bg-elevated text-ink shadow-sm"
+          : "border border-transparent text-muted hover:bg-hover hover:text-ink"
       }`}
     >
-      <Icon size={13} />
+      <Icon size={14} />
       {label}
     </button>
-  );
-}
-
-function OverflowMenu({
-  actions,
-}: {
-  actions: { label: string; Icon: typeof IconCode; run: () => void }[];
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("click", close);
-    return () => window.removeEventListener("click", close);
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        title="Menu"
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center p-1.5 text-faint transition-colors hover:text-ink"
-      >
-        <IconSettings size={15} />
-        <IconChevron size={11} />
-      </button>
-
-      {open && (
-        <div className="absolute right-0 z-30 mt-1 w-48 border border-line bg-elevated py-1 shadow-2xl">
-          {actions.map(({ label, Icon, run }) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => {
-                run();
-                setOpen(false);
-              }}
-              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs text-ink transition-colors hover:bg-hover"
-            >
-              <Icon size={13} className="text-faint" />
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

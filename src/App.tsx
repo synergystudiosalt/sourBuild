@@ -10,6 +10,8 @@ import { CommandPalette } from "./components/CommandPalette";
 import { PublishDialog } from "./components/PublishDialog";
 import { SecretsDialog } from "./components/SecretsDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { UpgradeDialog } from "./components/UpgradeDialog";
+import { IconRail } from "./components/IconRail";
 import { Toasts } from "./components/Toasts";
 
 // CodeMirror and xterm are ~700kB together and neither is on the first screen,
@@ -45,6 +47,7 @@ export default function App() {
   const [checkpointsOpen, setCheckpointsOpen] = useState(false);
   const [secretsOpen, setSecretsOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [split, setSplit] = useState(42); // chat width, percent
   const container = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -114,7 +117,11 @@ export default function App() {
   const showWorkspace = !narrow || !chatOpen;
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full">
+      {!narrow && (
+        <IconRail chatOpen={chatOpen} onToggleChat={() => setChatOpen((v) => !v)} />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
       <TopBar
         tab={tab}
         onTab={selectTab}
@@ -125,6 +132,7 @@ export default function App() {
         onCheckpoints={() => setCheckpointsOpen(true)}
         onSecrets={() => setSecretsOpen(true)}
         onPublish={() => setPublishOpen(true)}
+        onUpgrade={() => setUpgradeOpen(true)}
         narrow={narrow}
       />
 
@@ -182,6 +190,7 @@ export default function App() {
       )}
       {secretsOpen && <SecretsDialog onClose={() => setSecretsOpen(false)} />}
       {publishOpen && <PublishDialog onClose={() => setPublishOpen(false)} />}
+      {upgradeOpen && <UpgradeDialog onClose={() => setUpgradeOpen(false)} />}
       {paletteOpen && (
         <CommandPalette
           onClose={() => setPaletteOpen(false)}
@@ -190,6 +199,7 @@ export default function App() {
         />
       )}
       <Toasts />
+      </div>
     </div>
   );
 }

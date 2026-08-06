@@ -1,12 +1,16 @@
 import { useState } from "react";
 import { store, useStore } from "../lib/store";
-import { Logo } from "./Logo";
+import { AgentAvatar } from "./AgentAvatar";
 import {
   IconBack,
+  IconChevron,
   IconExternal,
   IconForward,
+  IconLink,
   IconMonitor,
+  IconPhone,
   IconReload,
+  IconWrench,
   IconX,
 } from "./Icons";
 
@@ -15,102 +19,155 @@ export function PreviewPanel() {
   // Remounting the iframe is the only reliable reload — the portal URL is
   // cross-origin, so we can't touch contentWindow.location.
   const [nonce, setNonce] = useState(0);
+  const [mobile, setMobile] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const active = previews.find((p) => p.id === activePreview) ?? null;
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-canvas">
-      {previews.length > 1 && (
-        <div className="flex h-8 shrink-0 items-center overflow-x-auto border-b border-line">
-          {previews.map((p) => (
-            <div
-              key={p.id}
-              className={`group flex shrink-0 items-center gap-1.5 border-r border-line px-3 py-1.5 text-xs transition-colors ${
-                p.id === activePreview
-                  ? "bg-elevated text-ink"
-                  : "text-faint hover:text-muted"
+      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line px-2">
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            disabled={previews.length === 0}
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-ink transition-colors hover:bg-hover disabled:text-faint"
+          >
+            <IconMonitor size={14} className="text-muted" />
+            {active ? active.title : "Preview"}
+            <IconChevron size={12} className="text-faint" />
+          </button>
+
+          {menuOpen && previews.length > 0 && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+              <div className="absolute left-0 z-20 mt-1 w-52 overflow-hidden rounded-xl border border-line bg-elevated py-1 shadow-lg">
+                {previews.map((p) => (
+                  <div
+                    key={p.id}
+                    className={`group flex items-center gap-2 px-3 py-1.5 text-xs transition-colors hover:bg-hover ${
+                      p.id === activePreview ? "text-accent" : "text-ink"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        store.selectPreview(p.id);
+                        setMenuOpen(false);
+                      }}
+                      className="min-w-0 flex-1 truncate text-left"
+                    >
+                      {p.title}
+                    </button>
+                    <button
+                      type="button"
+                      title="Close"
+                      onClick={() => store.closePreview(p.id)}
+                      className="text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:text-ink"
+                    >
+                      <IconX size={11} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        {active && (
+          <>
+            {/* Back and forward stay disabled: the portal URL is cross-origin,
+                so the iframe's history isn't reachable from here. */}
+            <button
+              type="button"
+              disabled
+              title="Back (unavailable for cross-origin previews)"
+              className="shrink-0 rounded-lg p-1.5 text-faint opacity-40"
+            >
+              <IconBack size={15} />
+            </button>
+            <button
+              type="button"
+              disabled
+              title="Forward (unavailable for cross-origin previews)"
+              className="shrink-0 rounded-lg p-1.5 text-faint opacity-40"
+            >
+              <IconForward size={15} />
+            </button>
+            <button
+              type="button"
+              title="Reload"
+              onClick={() => setNonce((n) => n + 1)}
+              className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-hover hover:text-ink"
+            >
+              <IconReload size={15} />
+            </button>
+
+            <div className="mx-1 flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted">
+              <IconLink size={12} className="shrink-0 text-faint" />
+              <span className="truncate font-mono">{active.url}</span>
+            </div>
+
+            <button
+              type="button"
+              title="Developer tools run in the app's own tab"
+              onClick={() =>
+                store.toast("Open the preview in a new tab for devtools.")
+              }
+              className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-hover hover:text-ink"
+            >
+              <IconWrench size={15} />
+            </button>
+            <button
+              type="button"
+              title={mobile ? "Desktop width" : "Mobile width"}
+              onClick={() => setMobile((v) => !v)}
+              className={`shrink-0 rounded-lg p-1.5 transition-colors hover:bg-hover ${
+                mobile ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"
               }`}
             >
-              <button type="button" onClick={() => store.selectPreview(p.id)}>
-                {p.title}
-              </button>
-              <button
-                type="button"
-                title="Close"
-                onClick={() => store.closePreview(p.id)}
-                className="text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:text-ink"
-              >
-                <IconX size={11} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+              <IconPhone size={15} />
+            </button>
+            <a
+              href={active.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open in a new tab"
+              className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-hover hover:text-ink"
+            >
+              <IconExternal size={15} />
+            </a>
+          </>
+        )}
+      </div>
 
-      {active && (
-        <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-line px-2">
-          <button type="button" disabled title="Back" className="p-1 text-faint opacity-30">
-            <IconBack size={14} />
-          </button>
-          <button
-            type="button"
-            disabled
-            title="Forward"
-            className="p-1 text-faint opacity-30"
-          >
-            <IconForward size={14} />
-          </button>
-          <button
-            type="button"
-            title="Reload"
-            onClick={() => setNonce((n) => n + 1)}
-            className="p-1 text-faint transition-colors hover:text-ink"
-          >
-            <IconReload size={14} />
-          </button>
-          <div className="mx-1.5 min-w-0 flex-1 truncate bg-elevated px-2 py-1 font-mono text-[11px] text-faint">
-            {active.url}
-          </div>
-          <a
-            href={active.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Open in new tab"
-            className="p-1 text-faint transition-colors hover:text-ink"
-          >
-            <IconExternal size={14} />
-          </a>
-        </div>
-      )}
-
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1 bg-panel">
         {active ? (
-          <iframe
-            key={`${active.id}:${nonce}`}
-            src={active.url}
-            title={active.title}
-            className="h-full w-full border-0 bg-white"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
-          />
+          <div className="mx-auto h-full" style={{ maxWidth: mobile ? 420 : "100%" }}>
+            <iframe
+              key={`${active.id}:${nonce}`}
+              src={active.url}
+              title={active.title}
+              className="h-full w-full border-0 bg-white"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+            />
+          </div>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-xs text-faint">
+          <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm text-faint">
             {phase === "booting" ? (
               <>
-                <span className="text-accent">
-                  <Logo size={26} active />
-                </span>
+                <AgentAvatar size={34} thinking />
                 Booting the sandbox…
               </>
             ) : busy ? (
               <>
-                <span className="text-accent">
-                  <Logo size={26} active />
-                </span>
+                <AgentAvatar size={34} thinking />
                 Waiting for a server…
               </>
             ) : (
               <>
-                <IconMonitor size={20} />
+                <IconMonitor size={22} />
                 Nothing running yet.
               </>
             )}

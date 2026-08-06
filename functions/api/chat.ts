@@ -15,10 +15,10 @@ interface Env {
   CEREBRAS_KEYS?: string;
   GROQ_KEYS?: string;
   MISTRAL_KEYS?: string;
-  /** Optional per-tier model overrides, e.g. MODEL_MAX="gemini-2.5-pro". */
+  /** Optional per-tier model overrides, e.g. MODEL_POWERHOUSE="gemini-2.5-pro". */
+  MODEL_LITE?: string;
   MODEL_ECONOMY?: string;
-  MODEL_BALANCED?: string;
-  MODEL_MAX?: string;
+  MODEL_POWERHOUSE?: string;
 }
 
 type ProviderId = "gemini" | "cerebras" | "groq" | "mistral";
@@ -44,23 +44,29 @@ interface Candidate {
 }
 
 /**
- * Ordered fallback chains. Fast providers lead the cheap tiers; Gemini leads
- * the strong tier and the others catch overflow.
+ * Ordered fallback chains.
+ *
+ * Groq is deliberately absent: its free tier throttles hard enough mid-build
+ * that a turn stalls. Its endpoint and key handling stay wired up, so adding
+ * it back is a one-line change here if that ever improves.
+ *
+ * Providers rename models often. Every tier is overridable with a MODEL_* var,
+ * which is the escape hatch when an ID here goes stale.
  */
 const CHAINS: Record<string, Candidate[]> = {
+  lite: [
+    { provider: "cerebras", model: "llama-3.3-70b" },
+    { provider: "gemini", model: "gemini-2.5-flash-lite" },
+    { provider: "mistral", model: "mistral-small-latest" },
+  ],
   economy: [
-    { provider: "cerebras", model: "llama-3.3-70b" },
-    { provider: "groq", model: "llama-3.3-70b-versatile" },
     { provider: "gemini", model: "gemini-2.5-flash" },
+    // Cerebras serves a coding-tuned Qwen very fast, which suits this workload.
+    { provider: "cerebras", model: "qwen-3-coder-480b" },
+    { provider: "mistral", model: "codestral-latest" },
   ],
-  balanced: [
-    { provider: "gemini", model: "gemini-2.5-flash" },
-    { provider: "groq", model: "llama-3.3-70b-versatile" },
-    { provider: "mistral", model: "mistral-large-latest" },
-    { provider: "cerebras", model: "llama-3.3-70b" },
-  ],
-  max: [
-    { provider: "gemini", model: "gemini-2.5-pro" },
+  powerhouse: [
+    { provider: "gemini", model: "gemini-3.1-pro" },
     { provider: "gemini", model: "gemini-2.5-flash" },
     { provider: "mistral", model: "mistral-large-latest" },
   ],
@@ -81,19 +87,30 @@ function keysFor(env: Env, provider: ProviderId): string[] {
     .filter(Boolean);
 }
 
-/** Keys for this provider, starting at the rotation cursor. */
-function rotated(env: Env, provider: ProviderId): string[] {
+/**
+ * Keys to try for this provider, in order: the caller's own key first, then
+ * the pooled keys starting at the rotation cursor.
+ */
+function rotated(
+  env: Env,
+  provider: ProviderId,
+  userKeys?: Partial<Record<ProviderId, string>>,
+): string[] {
+  const own = userKeys?.[provider]?.trim();
   const keys = keysFor(env, provider);
-  if (keys.length <= 1) return keys;
-  const start = (cursor.get(provider) ?? 0) % keys.length;
-  cursor.set(provider, start + 1);
-  return [...keys.slice(start), ...keys.slice(0, start)];
+
+  if (keys.length > 1) {
+    const start = (cursor.get(provider) ?? 0) % keys.length;
+    cursor.set(provider, start + 1);
+    keys.push(...keys.splice(0, start));
+  }
+  return own ? [own, ...keys] : keys;
 }
 
 function modelOverride(env: Env, tier: string): string | undefined {
+  if (tier === "lite") return env.MODEL_LITE;
   if (tier === "economy") return env.MODEL_ECONOMY;
-  if (tier === "balanced") return env.MODEL_BALANCED;
-  if (tier === "max") return env.MODEL_MAX;
+  if (tier === "powerhouse") return env.MODEL_POWERHOUSE;
   return undefined;
 }
 
@@ -108,6 +125,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     tier?: string;
     messages?: unknown[];
     tools?: unknown[];
+    /** Caller's own provider keys, tried before the pooled ones. */
+    userKeys?: Partial<Record<ProviderId, string>>;
   };
 
   try {
@@ -116,18 +135,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return json({ error: "Malformed JSON body." }, 400);
   }
 
-  const tier = payload.tier ?? "balanced";
+  const tier = payload.tier ?? "economy";
   const messages = payload.messages;
   if (!Array.isArray(messages) || messages.length === 0) {
     return json({ error: "`messages` must be a non-empty array." }, 400);
   }
 
-  const chain = CHAINS[tier] ?? CHAINS.balanced;
+  const chain = CHAINS[tier] ?? CHAINS.economy;
   const override = modelOverride(env, tier);
   const attempts: string[] = [];
 
   for (const candidate of chain) {
-    const keys = rotated(env, candidate.provider);
+    const keys = rotated(env, candidate.provider, payload.userKeys);
     if (keys.length === 0) {
       attempts.push(`${candidate.provider}: no keys configured`);
       continue;

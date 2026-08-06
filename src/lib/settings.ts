@@ -7,6 +7,8 @@
  * to an account, so it is never sent anywhere except BrowserPod itself.
  */
 
+import type { ProviderId } from "./types";
+
 const KEY = "sourbuild.settings.v1";
 
 export interface Settings {
@@ -69,6 +71,40 @@ export function browserpodKey(): string {
  * Kept apart from settings so they are never bundled into an export, and
  * injected into the Pod's process environment rather than written to disk.
  * ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ *
+ * Bring-your-own model keys
+ *
+ * Without one, requests use the deployment's pooled keys and share their
+ * rate limits with everyone else. A personal key is sent with the request
+ * and used ahead of the pool, so it gets that provider's full quota.
+ * Stored in this browser only.
+ * ------------------------------------------------------------------ */
+
+const PROVIDER_KEYS = "sourbuild.providerkeys.v1";
+
+export type ProviderKeys = Partial<Record<ProviderId, string>>;
+
+export function getProviderKeys(): ProviderKeys {
+  try {
+    return JSON.parse(localStorage.getItem(PROVIDER_KEYS) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function setProviderKeys(keys: ProviderKeys) {
+  try {
+    localStorage.setItem(PROVIDER_KEYS, JSON.stringify(keys));
+  } catch {
+    /* non-fatal */
+  }
+  for (const fn of listeners) fn();
+}
+
+export function hasOwnKey(): boolean {
+  return Object.values(getProviderKeys()).some((k) => k && k.trim());
+}
 
 const SECRETS_KEY = "sourbuild.secrets.v1";
 

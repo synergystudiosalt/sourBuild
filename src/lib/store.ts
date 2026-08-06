@@ -17,6 +17,7 @@ import type {
   ModelTier,
   PodPhase,
   PreviewTab,
+  SubAgentRun,
   ToolCall,
   ToolName,
   WireMessage,
@@ -74,7 +75,7 @@ export class Store {
     buffers: {},
     previews: [],
     activePreview: null,
-    tier: "balanced",
+    tier: "economy",
     busy: false,
     checkpoints: [],
   };
@@ -140,7 +141,7 @@ export class Store {
       this.state = {
         ...this.state,
         messages: saved.messages ?? [],
-        tier: saved.tier ?? "balanced",
+        tier: saved.tier ?? "economy",
       };
       this.history = saved.history ?? [];
     } catch {
@@ -626,6 +627,8 @@ export class Store {
             }),
           onToolEnd: (id, outcome) =>
             this.settleTool(assistantMessage.id, id, outcome),
+          onSubAgents: (batchId, runs) =>
+            this.upsertSubAgents(assistantMessage.id, batchId, runs),
           onStep: () => this.persist(),
         },
       });
@@ -682,6 +685,34 @@ export class Store {
           };
         }
         return { ...m, blocks: [...m.blocks, { kind: "text" as const, text: chunk }] };
+      }),
+    });
+  }
+
+  /**
+   * Adds or refreshes a batch of sub-agent runs in place. Workers report
+   * progress continuously, so the block is keyed by batch and replaced rather
+   * than appended to.
+   */
+  private upsertSubAgents(
+    messageId: string,
+    batchId: string,
+    runs: SubAgentRun[],
+  ) {
+    this.set({
+      messages: this.state.messages.map((m) => {
+        if (m.id !== messageId) return m;
+
+        const index = m.blocks.findIndex(
+          (b) => b.kind === "subagents" && b.batchId === batchId,
+        );
+        const block = { kind: "subagents" as const, runs, batchId };
+        return index === -1
+          ? { ...m, blocks: [...m.blocks, block] }
+          : {
+              ...m,
+              blocks: m.blocks.map((b, i) => (i === index ? block : b)),
+            };
       }),
     });
   }

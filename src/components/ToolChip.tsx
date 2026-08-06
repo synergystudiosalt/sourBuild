@@ -18,9 +18,11 @@ const VERBS: Record<ToolCall["name"], string> = {
   delete_file: "Deleted",
   run_command: "Ran",
   start_dev_server: "Started",
+  // Handled by the loop, never rendered as a chip — kept for exhaustiveness.
+  delegate: "Delegated",
 };
 
-function ToolIcon({ name }: { name: ToolCall["name"] }) {
+export function ToolIcon({ name }: { name: ToolCall["name"] }) {
   switch (name) {
     case "run_command":
       return <IconTerminal size={12} />;

@@ -1,14 +1,26 @@
-import type { ModelTier, ToolName, WireMessage, WireToolCall } from "../types";
+import type {
+  ModelTier,
+  SubAgentRun,
+  ToolName,
+  WireMessage,
+} from "../types";
 import type { DiffLine } from "../diff";
-import { SYSTEM_PROMPT, TOOL_SCHEMAS, runTool, type ToolContext } from "./tools";
+import { SYSTEM_PROMPT, runTool, type ToolContext } from "./tools";
+import { streamCompletion } from "./stream";
+import { runSubAgent, type SubAgentBrief } from "./subagent";
 
-/** Stops a confused model from looping forever on the user's dime. */
-const MAX_STEPS = 24;
+/**
+ * Generous, because one prompt is expected to produce a whole app: scaffold,
+ * install, write a dozen files, start a server, then fix whatever broke.
+ * The real runaway guard is repeat detection below, not this ceiling.
+ */
+const MAX_STEPS = 60;
+
+/** How many identical calls before we intervene. */
+const REPEAT_LIMIT = 3;
 
 export interface AgentEvents {
-  /** A chunk of assistant prose. */
   onText: (chunk: string) => void;
-  /** A tool call started; returns an id used to settle it later. */
   onToolStart: (call: {
     id: string;
     name: ToolName;
@@ -25,7 +37,8 @@ export interface AgentEvents {
       isError?: boolean;
     },
   ) => void;
-  /** Between steps, so the UI can start a fresh bubble. */
+  /** A delegated batch started, or any worker's state changed. */
+  onSubAgents: (batchId: string, runs: SubAgentRun[]) => void;
   onStep: () => void;
 }
 
@@ -36,11 +49,6 @@ export interface AgentRunOptions {
   events: AgentEvents;
 }
 
-/**
- * Drives one user turn to completion: call the model, run whatever tools it
- * asks for, feed the results back, repeat until it answers in plain prose.
- * Returns the updated history so the caller can persist it.
- */
 export async function runAgent({
   tier,
   history,
@@ -51,6 +59,9 @@ export async function runAgent({
     { role: "system", content: SYSTEM_PROMPT },
     ...history,
   ];
+
+  // Fingerprint -> count, to catch a model stuck re-running one call.
+  const seen = new Map<string, number>();
 
   for (let step = 0; step < MAX_STEPS; step++) {
     ctx.signal.throwIfAborted();
@@ -65,14 +76,21 @@ export async function runAgent({
     // No tools requested — the model is done talking.
     if (toolCalls.length === 0) {
       messages.push({ role: "assistant", content: text });
+
+      // A silent turn is a stalled model, not a finished one.
+      if (!text.trim()) {
+        messages.push({
+          role: "user",
+          content:
+            "You returned nothing. If the app is finished, say so in one or " +
+            "two sentences. Otherwise continue with the next concrete step.",
+        });
+        continue;
+      }
       break;
     }
 
-    messages.push({
-      role: "assistant",
-      content: text,
-      tool_calls: toolCalls,
-    });
+    messages.push({ role: "assistant", content: text, tool_calls: toolCalls });
 
     for (const call of toolCalls) {
       ctx.signal.throwIfAborted();
@@ -80,14 +98,41 @@ export async function runAgent({
       const name = call.function.name as ToolName;
       let args: Record<string, unknown> = {};
       try {
-        args = call.function.arguments
-          ? JSON.parse(call.function.arguments)
-          : {};
+        args = call.function.arguments ? JSON.parse(call.function.arguments) : {};
       } catch {
         messages.push({
           role: "tool",
           tool_call_id: call.id,
-          content: `ERROR: arguments were not valid JSON: ${call.function.arguments}`,
+          content:
+            `ERROR: arguments were not valid JSON: ${call.function.arguments}. ` +
+            "Re-send this call with valid JSON.",
+        });
+        continue;
+      }
+
+      // Identical call, three times over: the model is looping, so say so
+      // rather than letting it burn the step budget.
+      const fingerprint = `${name}:${JSON.stringify(args)}`;
+      const count = (seen.get(fingerprint) ?? 0) + 1;
+      seen.set(fingerprint, count);
+      if (count > REPEAT_LIMIT) {
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          content:
+            `ERROR: you have already made this exact call ${count - 1} times ` +
+            "and the result will not change. Read the earlier output, then do " +
+            "something different.",
+        });
+        continue;
+      }
+
+      if (name === "delegate") {
+        const result = await handleDelegate(args, tier, ctx, events);
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          content: result,
         });
         continue;
       }
@@ -116,139 +161,85 @@ export async function runAgent({
     events.onStep();
   }
 
-  // Hand back everything except the system prompt we prepended.
   return messages.slice(1);
 }
 
-/* ------------------------------------------------------------------ *
- * SSE streaming
- * ------------------------------------------------------------------ */
+/**
+ * Runs a batch of sub-agents concurrently and reports back as one tool result.
+ *
+ * Concurrency is safe on the command side because the Pod serialises exec();
+ * file collisions are prevented by briefing, not by locking, so the schema
+ * tells the planner to hand each worker its own files.
+ */
+async function handleDelegate(
+  args: Record<string, unknown>,
+  tier: ModelTier,
+  ctx: ToolContext,
+  events: AgentEvents,
+): Promise<string> {
+  const rawTasks = Array.isArray(args.tasks) ? args.tasks : [];
+  const context = String(args.context ?? "");
 
-interface StreamResult {
-  text: string;
-  toolCalls: WireToolCall[];
-}
+  const briefs: SubAgentBrief[] = rawTasks
+    .slice(0, 4) // more than four workers on one small project just collide
+    .map((task, i) => {
+      const t = task as { title?: unknown; brief?: unknown };
+      return {
+        id: `sub_${Date.now().toString(36)}_${i}`,
+        title: String(t.title ?? `Task ${i + 1}`),
+        brief: String(t.brief ?? ""),
+      };
+    })
+    .filter((b) => b.brief);
 
-async function streamCompletion(opts: {
-  tier: ModelTier;
-  messages: WireMessage[];
-  signal: AbortSignal;
-  onText: (chunk: string) => void;
-}): Promise<StreamResult> {
-  const response = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    signal: opts.signal,
-    body: JSON.stringify({
-      tier: opts.tier,
-      messages: opts.messages,
-      tools: TOOL_SCHEMAS,
-    }),
-  });
-
-  if (!response.ok || !response.body) {
-    const detail = await response.json().catch(() => null);
-    const message =
-      (detail as { error?: string } | null)?.error ??
-      `Model request failed (${response.status}).`;
-    throw new Error(message);
+  if (briefs.length === 0) {
+    return "ERROR: delegate needs a `tasks` array of { title, brief } objects.";
   }
 
-  let text = "";
-  // Keyed by the delta index the provider assigns, since fragments of
-  // different calls interleave across chunks.
-  const partials = new Map<number, WireToolCall>();
+  const batchId = `batch_${Date.now().toString(36)}`;
+  const runs = new Map<string, SubAgentRun>(
+    briefs.map((b) => [
+      b.id,
+      { id: b.id, title: b.title, status: "running", activity: "Starting…", steps: 0 },
+    ]),
+  );
+  const publish = () => events.onSubAgents(batchId, [...runs.values()]);
+  publish();
 
-  await readSSE(response.body, opts.signal, (payload) => {
-    const delta = payload?.choices?.[0]?.delta;
-    if (!delta) return;
-
-    if (typeof delta.content === "string" && delta.content) {
-      text += delta.content;
-      opts.onText(delta.content);
-    }
-
-    for (const fragment of delta.tool_calls ?? []) {
-      const index = fragment.index ?? 0;
-      let call = partials.get(index);
-      if (!call) {
-        call = {
-          id: fragment.id || `call_${index}_${Date.now()}`,
-          type: "function",
-          function: { name: "", arguments: "" },
-        };
-        partials.set(index, call);
-      }
-      if (fragment.id) call.id = fragment.id;
-      if (fragment.function?.name) call.function.name = fragment.function.name;
-      if (fragment.function?.arguments) {
-        call.function.arguments += fragment.function.arguments;
-      }
-    }
-  });
-
-  return {
-    text,
-    toolCalls: [...partials.entries()]
-      .sort(([a], [b]) => a - b)
-      .map(([, call]) => call)
-      .filter((c) => c.function.name),
+  const patch = (id: string, next: Partial<SubAgentRun>) => {
+    const current = runs.get(id);
+    if (!current) return;
+    runs.set(id, { ...current, ...next });
+    publish();
   };
-}
 
-interface SSEDelta {
-  content?: string;
-  tool_calls?: {
-    index?: number;
-    id?: string;
-    function?: { name?: string; arguments?: string };
-  }[];
-}
+  const results = await Promise.all(
+    briefs.map(async (brief) => {
+      const result = await runSubAgent(brief, tier, ctx, {
+        onActivity: (id, activity) => patch(id, { activity }),
+        onStep: (id) =>
+          patch(id, { steps: (runs.get(id)?.steps ?? 0) + 1 }),
+      }, context);
 
-interface SSEPayload {
-  choices?: { delta?: SSEDelta }[];
-}
+      patch(brief.id, {
+        status: result.ok ? "ok" : "error",
+        activity: result.ok ? "Done" : "Failed",
+        summary: result.summary,
+      });
+      return result;
+    }),
+  );
 
-/** Minimal `text/event-stream` reader: splits on blank lines, parses `data:`. */
-async function readSSE(
-  body: ReadableStream<Uint8Array>,
-  signal: AbortSignal,
-  onPayload: (payload: SSEPayload) => void,
-) {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
+  ctx.onFilesChanged();
 
-  const abort = () => void reader.cancel().catch(() => undefined);
-  signal.addEventListener("abort", abort, { once: true });
-
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-
-      // Events are separated by a blank line; keep the trailing partial.
-      const events = buffer.split(/\r?\n\r?\n/);
-      buffer = events.pop() ?? "";
-
-      for (const event of events) {
-        for (const line of event.split(/\r?\n/)) {
-          if (!line.startsWith("data:")) continue;
-          const data = line.slice(5).trim();
-          if (!data || data === "[DONE]") continue;
-          try {
-            onPayload(JSON.parse(data));
-          } catch {
-            // A provider occasionally emits a keep-alive or a partial line.
-            // Dropping it is better than aborting the stream.
-          }
-        }
-      }
-    }
-  } finally {
-    signal.removeEventListener("abort", abort);
-    reader.releaseLock();
-  }
+  const failed = results.filter((r) => !r.ok);
+  return [
+    `${results.length} sub-agents finished, ${failed.length} failed.`,
+    "",
+    ...results.map((r) => `- [${r.ok ? "ok" : "FAILED"}] ${r.title}: ${r.summary}`),
+    "",
+    failed.length
+      ? "Fix the failed parts yourself, then start the dev server."
+      : "All parts are written. Start the dev server and confirm it serves.",
+  ].join("\n");
 }
