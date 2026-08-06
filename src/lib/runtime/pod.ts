@@ -1,5 +1,6 @@
 import { BrowserPod } from "browserpod";
 import type { FileNode } from "../types";
+import { getSettings } from "../settings";
 
 /**
  * Thin wrapper over a BrowserPod instance.
@@ -42,8 +43,12 @@ export class Pod {
   /** Serialises exec() — one bash at a time keeps output attribution honest. */
   private queue: Promise<unknown> = Promise.resolve();
 
+  /**
+   * `getApiKey` is a callback rather than a value so a key entered in
+   * Settings is picked up without reconstructing the Pod.
+   */
   constructor(
-    private apiKey: string,
+    private getApiKey: () => string,
     private storageKey: string,
   ) {}
 
@@ -70,17 +75,19 @@ export class Pod {
           "Cross-Origin-Embedder-Policy: require-corp.",
       );
     }
-    if (!this.apiKey) {
+    const apiKey = this.getApiKey();
+    if (!apiKey) {
       throw new Error(
-        "No BrowserPod API key. Set VITE_BROWSERPOD_KEY (get one at " +
-          "console.browserpod.io) and rebuild.",
+        "No BrowserPod API key. Add one in Settings — get a free key at " +
+          "console.browserpod.io.",
       );
     }
 
     this.booting = (async () => {
       const pod = await BrowserPod.boot({
-        apiKey: this.apiKey,
-        storageKey: this.storageKey,
+        apiKey,
+        // Omitting storageKey keeps the filesystem in memory for the session.
+        ...(getSettings().persistFilesystem ? { storageKey: this.storageKey } : {}),
         nodeVersion: "22",
       });
       pod.onPortal((p) => {

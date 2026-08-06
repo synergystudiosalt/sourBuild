@@ -1,6 +1,13 @@
 import { useStore } from "../lib/store";
 import { Wordmark } from "./Logo";
-import { IconCode, IconMonitor, IconPanel, IconTerminal } from "./Icons";
+import {
+  IconCode,
+  IconDownload,
+  IconMonitor,
+  IconPanel,
+  IconSettings,
+  IconTerminal,
+} from "./Icons";
 
 export type WorkspaceTab = "preview" | "code" | "shell";
 
@@ -15,11 +22,15 @@ export function TopBar({
   onTab,
   chatOpen,
   onToggleChat,
+  onSettings,
+  onDownload,
 }: {
   tab: WorkspaceTab;
   onTab: (t: WorkspaceTab) => void;
   chatOpen: boolean;
   onToggleChat: () => void;
+  onSettings: () => void;
+  onDownload: () => void;
 }) {
   const { busy, phase } = useStore();
   const working = busy || phase === "booting";
@@ -47,16 +58,34 @@ export function TopBar({
         ))}
       </nav>
 
-      <button
-        type="button"
-        title={chatOpen ? "Hide chat" : "Show chat"}
-        onClick={onToggleChat}
-        className={`ml-auto p-1.5 transition-colors hover:text-ink ${
-          chatOpen ? "text-muted" : "text-faint"
-        }`}
-      >
-        <IconPanel size={15} />
-      </button>
+      <div className="ml-auto flex items-center">
+        <button
+          type="button"
+          title="Download project (⌘S)"
+          onClick={onDownload}
+          className="p-1.5 text-faint transition-colors hover:text-ink"
+        >
+          <IconDownload size={15} />
+        </button>
+        <button
+          type="button"
+          title="Settings"
+          onClick={onSettings}
+          className="p-1.5 text-faint transition-colors hover:text-ink"
+        >
+          <IconSettings size={15} />
+        </button>
+        <button
+          type="button"
+          title={chatOpen ? "Hide chat" : "Show chat"}
+          onClick={onToggleChat}
+          className={`p-1.5 transition-colors hover:text-ink ${
+            chatOpen ? "text-muted" : "text-faint"
+          }`}
+        >
+          <IconPanel size={15} />
+        </button>
+      </div>
     </header>
   );
 }

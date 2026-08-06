@@ -4,6 +4,8 @@ import { PreviewPanel } from "./components/PreviewPanel";
 import { TopBar, type WorkspaceTab } from "./components/TopBar";
 import { store, useStore } from "./lib/store";
 import { IconSpinner, IconX } from "./components/Icons";
+import { SettingsDialog } from "./components/SettingsDialog";
+import { Toasts } from "./components/Toasts";
 
 // CodeMirror and xterm are ~700kB together and neither is on the first screen,
 // so they load when their tab is first opened.
@@ -35,6 +37,7 @@ export default function App() {
     setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
   }, []);
   const [chatOpen, setChatOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [split, setSplit] = useState(42); // chat width, percent
   const container = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -70,6 +73,8 @@ export default function App() {
         onTab={selectTab}
         chatOpen={chatOpen}
         onToggleChat={() => setChatOpen((v) => !v)}
+        onSettings={() => setSettingsOpen(true)}
+        onDownload={() => void store.downloadProject()}
       />
 
       {podError && <PodErrorBanner message={podError} />}
@@ -115,6 +120,9 @@ export default function App() {
           )}
         </div>
       </div>
+
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+      <Toasts />
     </div>
   );
 }

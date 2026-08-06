@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { Pod } from "./runtime/pod";
+import { Pod, shellQuote } from "./runtime/pod";
+import { createZip, downloadBlob } from "./zip";
 import { runAgent } from "./agent/loop";
+import { browserpodKey, getSettings } from "./settings";
 import type {
   ChatMessage,
   FileNode,
@@ -12,14 +14,28 @@ import type {
   WireMessage,
 } from "./types";
 
+export interface Buffer {
+  text: string;
+  dirty: boolean;
+  loading: boolean;
+}
+
+export interface Toast {
+  id: string;
+  message: string;
+  kind: "info" | "error" | "success";
+}
+
 export interface AppState {
+  toasts: Toast[];
   messages: ChatMessage[];
   phase: PodPhase;
   podError: string | null;
   files: FileNode[];
+  /** Open editor tabs, in tab-bar order. */
+  openTabs: string[];
   activeFile: string | null;
-  fileText: string;
-  fileDirty: boolean;
+  buffers: Record<string, Buffer>;
   previews: PreviewTab[];
   activePreview: string | null;
   tier: ModelTier;
@@ -39,13 +55,14 @@ const uid = (prefix: string) => `${prefix}_${Date.now().toString(36)}_${counter+
  */
 export class Store {
   private state: AppState = {
+    toasts: [],
     messages: [],
     phase: "idle",
     podError: null,
     files: [],
+    openTabs: [],
     activeFile: null,
-    fileText: "",
-    fileDirty: false,
+    buffers: {},
     previews: [],
     activePreview: null,
     tier: "balanced",
@@ -62,10 +79,7 @@ export class Store {
   readonly pod: Pod;
 
   constructor() {
-    this.pod = new Pod(
-      import.meta.env.VITE_BROWSERPOD_KEY ?? "",
-      "sourbuild-project",
-    );
+    this.pod = new Pod(browserpodKey, "sourbuild-project");
     this.restore();
 
     this.pod.onPortal(({ url, port }) => this.addPreview(url, port));
@@ -139,6 +153,20 @@ export class Store {
   }
 
   /* ---------------------------------------------------------------- *
+   * toasts
+   * ---------------------------------------------------------------- */
+
+  toast(message: string, kind: Toast["kind"] = "info") {
+    const entry: Toast = { id: uid("toast"), message, kind };
+    this.set({ toasts: [...this.state.toasts, entry] });
+    setTimeout(() => this.dismissToast(entry.id), kind === "error" ? 8000 : 4000);
+  }
+
+  dismissToast(id: string) {
+    this.set({ toasts: this.state.toasts.filter((t) => t.id !== id) });
+  }
+
+  /* ---------------------------------------------------------------- *
    * runtime
    * ---------------------------------------------------------------- */
 
@@ -167,20 +195,27 @@ export class Store {
   }
 
   private addPreview(url: string, port: number) {
+    const focus = getSettings().autoOpenPreview;
     const existing = this.state.previews.find((p) => p.port === port);
     if (existing) {
-      this.set({ activePreview: existing.id });
+      // A restarted server gets a fresh portal URL on the same port.
+      this.set({
+        previews: this.state.previews.map((p) =>
+          p.id === existing.id ? { ...p, url } : p,
+        ),
+        activePreview: focus ? existing.id : this.state.activePreview,
+      });
       return;
     }
     const tab: PreviewTab = {
       id: uid("preview"),
-      title: `localhost:${port}`,
+      title: `:${port}`,
       url,
       port,
     };
     this.set({
       previews: [...this.state.previews, tab],
-      activePreview: tab.id,
+      activePreview: focus || !this.state.activePreview ? tab.id : this.state.activePreview,
     });
   }
 
@@ -204,29 +239,171 @@ export class Store {
    * ---------------------------------------------------------------- */
 
   async openFile(path: string) {
-    this.set({ activeFile: path, fileText: "", fileDirty: false });
+    const alreadyOpen = this.state.openTabs.includes(path);
+    this.set({
+      activeFile: path,
+      openTabs: alreadyOpen ? this.state.openTabs : [...this.state.openTabs, path],
+      buffers: this.state.buffers[path]
+        ? this.state.buffers
+        : { ...this.state.buffers, [path]: { text: "", dirty: false, loading: true } },
+    });
+    if (alreadyOpen && this.state.buffers[path]) return;
+    await this.loadBuffer(path);
+  }
+
+  private async loadBuffer(path: string) {
     try {
       const text = await this.pod.readFile(path);
-      // Guard against a slower read landing after the user moved on.
-      if (this.state.activeFile === path) {
-        this.set({ fileText: text, fileDirty: false });
-      }
+      this.putBuffer(path, { text, dirty: false, loading: false });
     } catch (err) {
-      if (this.state.activeFile === path) {
-        this.set({ fileText: `// Could not open ${path}\n// ${(err as Error).message}` });
+      this.putBuffer(path, {
+        text: `Could not open ${path}\n${(err as Error).message}`,
+        dirty: false,
+        loading: false,
+      });
+    }
+  }
+
+  private putBuffer(path: string, buffer: Buffer) {
+    this.set({ buffers: { ...this.state.buffers, [path]: buffer } });
+  }
+
+  closeTab(path: string) {
+    const openTabs = this.state.openTabs.filter((p) => p !== path);
+    const buffers = { ...this.state.buffers };
+    delete buffers[path];
+
+    // Focus the neighbour that took its place, mirroring editor convention.
+    const wasActive = this.state.activeFile === path;
+    const index = this.state.openTabs.indexOf(path);
+    this.set({
+      openTabs,
+      buffers,
+      activeFile: wasActive
+        ? (openTabs[Math.min(index, openTabs.length - 1)] ?? null)
+        : this.state.activeFile,
+    });
+  }
+
+  editFile(path: string, text: string) {
+    const current = this.state.buffers[path];
+    if (!current || current.text === text) return;
+    this.putBuffer(path, { text, dirty: true, loading: false });
+  }
+
+  async saveFile(path = this.state.activeFile) {
+    if (!path) return;
+    const buffer = this.state.buffers[path];
+    if (!buffer?.dirty) return;
+    await this.pod.writeFile(path, buffer.text);
+    this.putBuffer(path, { ...buffer, dirty: false });
+    void this.refreshFiles();
+  }
+
+  async saveAll() {
+    for (const [path, buffer] of Object.entries(this.state.buffers)) {
+      if (buffer.dirty) await this.pod.writeFile(path, buffer.text);
+    }
+    this.set({
+      buffers: Object.fromEntries(
+        Object.entries(this.state.buffers).map(([p, b]) => [p, { ...b, dirty: false }]),
+      ),
+    });
+  }
+
+  /**
+   * Re-read open files after the agent touches the filesystem. Buffers with
+   * unsaved edits are left alone so we never discard the user's typing.
+   */
+  private async syncOpenBuffers() {
+    for (const path of this.state.openTabs) {
+      if (this.state.buffers[path]?.dirty) continue;
+      try {
+        const text = await this.pod.readFile(path);
+        const buffer = this.state.buffers[path];
+        if (buffer && !buffer.dirty && buffer.text !== text) {
+          this.putBuffer(path, { text, dirty: false, loading: false });
+        }
+      } catch {
+        // The agent may have deleted it; the tab stays until the user closes it.
       }
     }
   }
 
-  editFile(text: string) {
-    this.set({ fileText: text, fileDirty: true });
+  /* ---------------------------------------------------------------- *
+   * project-level file operations
+   * ---------------------------------------------------------------- */
+
+  async createFile(path: string) {
+    if (!path.trim()) return;
+    if (await this.pod.exists(path)) {
+      this.toast(`${path} already exists.`, "error");
+      return;
+    }
+    await this.pod.writeFile(path, "");
+    await this.refreshFiles();
+    await this.openFile(path);
   }
 
-  async saveFile() {
-    const { activeFile, fileText, fileDirty } = this.state;
-    if (!activeFile || !fileDirty) return;
-    await this.pod.writeFile(activeFile, fileText);
-    this.set({ fileDirty: false });
+  async createFolder(path: string) {
+    if (!path.trim()) return;
+    // No mkdir on the Pod API; writing a placeholder is the portable way to
+    // make an empty directory visible, and `find` needs something to list.
+    await this.pod.writeFile(`${path.replace(/\/$/, "")}/.gitkeep`, "");
+    await this.refreshFiles();
+  }
+
+  async deletePath(path: string) {
+    await this.pod.deleteFile(path);
+    // Close the tab for the deleted file, and for anything under a deleted dir.
+    for (const open of this.state.openTabs) {
+      if (open === path || open.startsWith(`${path}/`)) this.closeTab(open);
+    }
+    await this.refreshFiles();
+    this.toast(`Deleted ${path}.`);
+  }
+
+  async renamePath(from: string, to: string) {
+    if (!to.trim() || from === to) return;
+    const { exitCode, output } = await this.pod.exec(
+      `mkdir -p "$(dirname ${shellQuote(to)})" && mv ${shellQuote(from)} ${shellQuote(to)}`,
+    );
+    if (exitCode !== 0) {
+      this.toast(output || `Could not rename ${from}.`, "error");
+      return;
+    }
+    if (this.state.activeFile === from) await this.openFile(to);
+    await this.refreshFiles();
+  }
+
+  /** Zips every project file and hands it to the browser. */
+  async downloadProject() {
+    if (!this.pod.isBooted) {
+      this.toast("The sandbox isn't running yet.", "error");
+      return;
+    }
+    this.toast("Packaging project…");
+
+    const flatten = (nodes: FileNode[]): string[] =>
+      nodes.flatMap((n) => (n.type === "file" ? [n.path] : flatten(n.children ?? [])));
+
+    const paths = flatten(this.state.files);
+    if (paths.length === 0) {
+      this.toast("There are no files to download.", "error");
+      return;
+    }
+
+    const entries = [];
+    for (const path of paths) {
+      try {
+        entries.push({ path, contents: await this.pod.readFile(path) });
+      } catch {
+        // Binary or unreadable files are skipped rather than corrupting the zip.
+      }
+    }
+
+    downloadBlob(createZip(entries), "sourbuild-project.zip");
+    this.toast(`Downloaded ${entries.length} files.`, "success");
   }
 
   setTier(tier: ModelTier) {
@@ -296,7 +473,10 @@ export class Store {
           signal: controller.signal,
           onTerminalOutput: this.writeTerminal,
           onPreview: ({ url, port }) => this.addPreview(url, port),
-          onFilesChanged: () => void this.refreshFiles(),
+          onFilesChanged: () => {
+            void this.refreshFiles();
+            void this.syncOpenBuffers();
+          },
         },
         events: {
           onText: (chunk) => this.appendText(assistantMessage.id, chunk),

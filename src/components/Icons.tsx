@@ -147,7 +147,42 @@ export const IconFolder = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
-export const IconSpinner = ({ size = 16, className }: IconProps) => (
+export const IconSettings = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z" />
+  </svg>
+);
+
+export const IconDownload = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <path d="M12 3v12M7 11l5 5 5-5M4 20h16" />
+  </svg>
+);
+
+export const IconHistory = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+    <path d="M3 4v4h4M12 7v5l3 2" />
+  </svg>
+);
+
+export const IconKey = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <circle cx="8" cy="12" r="4" />
+    <path d="M12 12h9M17 12v4M20 12v3" />
+  </svg>
+);
+
+export const IconFilePlus = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size, className)}>
+    <path d="M14 3v5h5" />
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+    <path d="M12 11v6M9 14h6" />
+  </svg>
+);
+
+export const IconSpinner =({ size = 16, className }: IconProps) => (
   <svg {...base(size, className)} className={`animate-spin ${className ?? ""}`}>
     <path d="M12 3a9 9 0 1 0 9 9" />
   </svg>
