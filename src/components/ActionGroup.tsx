@@ -27,7 +27,7 @@ export function ActionGroup({ calls }: { calls: ToolCall[] }) {
         className="group flex w-full items-center gap-2.5 py-1.5 pl-3 pr-2.5 text-left text-[13px]"
       >
         <span className="flex shrink-0 items-center gap-0.5">
-          {calls.slice(0, 8).map((call, i) => (
+          {calls.slice(0, 8).map((call) => (
             <span
               key={call.id}
               className={`flex h-6 w-6 items-center justify-center rounded border border-line bg-elevated ${
