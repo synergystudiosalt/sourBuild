@@ -16,7 +16,7 @@ export function IconRail({
   const working = busy || phase === "booting";
 
   return (
-    <nav className="flex w-13 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-2">
+    <nav className="flex w-14 shrink-0 flex-col items-center gap-1.5 border-r border-line bg-panel py-2.5">
       <RailButton
         Icon={IconCircleDot}
         title={working ? "Session — the agent is working" : "Current session"}
@@ -71,11 +71,11 @@ function RailButton({
       type="button"
       title={title}
       onClick={onClick}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-colors ${
         active ? "bg-elevated shadow-sm" : "hover:bg-hover"
       } ${accent ? "text-accent" : active ? "text-ink" : "text-faint"} ${className}`}
     >
-      <Icon size={17} />
+      <Icon size={18} />
     </button>
   );
 }
