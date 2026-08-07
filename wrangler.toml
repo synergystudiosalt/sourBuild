@@ -1,0 +1,11 @@
+name = "sourbuild"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-08-01"
+
+# Provider keys are secrets, not vars — set them with:
+#   npx wrangler pages secret put GEMINI_KEYS
+# Each accepts a comma-separated list of keys.
+#
+# Optional per-tier model overrides can go here as plain vars:
+# [vars]
+# MODEL_BALANCED = "gemini-2.5-flash"

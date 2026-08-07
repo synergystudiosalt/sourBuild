@@ -1,0 +1,278 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ *
+ * Fonts — self-hosted.
+ * COEP: require-corp blocks cross-origin subresources that don't send a
+ * CORP header, and Google Fonts doesn't, so a CDN link would fail silently.
+ * ------------------------------------------------------------------ */
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "iA Writer Mono";
+  src: url("/fonts/iAWriterMonoS-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  /* Light, matching the reference UI: a white workspace with a soft grey
+     chat column and hairline borders. */
+  --color-canvas: #ffffff;
+  --color-panel: #f7f7f5;
+  --color-elevated: #ffffff;
+  --color-hover: #ececeb;
+  --color-line: #e3e3e0;
+  --color-ink: #1c1c1a;
+  --color-muted: #63635e;
+  --color-faint: #8f8f89;
+  --color-accent: #0a66ff;
+  --color-accent-soft: #dbe8ff;
+  --color-good: #17864a;
+  --color-bad: #c2352f;
+  /* The agent's own colour, used for its avatar and activity. */
+  --color-agent: #6b5cf6;
+
+  --font-sans:
+    "Inter", ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono:
+    "iA Writer Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Motion */
+  --animate-simmer: simmer 1.8s ease-in-out infinite;
+}
+
+@keyframes steam {
+  0% {
+    opacity: 0;
+    transform: translateY(2px) scaleY(0.75);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-5px) scaleY(1.15);
+  }
+}
+
+/* Sweeps a highlight across a running row. */
+@keyframes scan {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes simmer {
+  0%,
+  100% {
+    transform: translateY(0) scale(0.8);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(-2px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A bubble breaking the surface — the agent avatar's centre. */
+@keyframes rise {
+  0% {
+    transform: translateY(3px) scale(0.35);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-6px) scale(1.05);
+    opacity: 0;
+  }
+}
+
+@keyframes caret {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* The reference sits at a 15px body with 13px for secondary text. Tailwind's
+       text-sm/text-xs are anchored to the 16px root, so sizes that need to match
+       it are set explicitly rather than through the default scale. */
+    font-size: 15px;
+    line-height: 1.5;
+    letter-spacing: -0.011em;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cfcfca transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: #cfcfca;
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: #b4b4ae;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .msg-prose {
+    font-size: 15px;
+    line-height: 1.62;
+  }
+  .msg-prose p {
+    margin: 0 0 0.7rem;
+  }
+  .msg-prose p:last-child {
+    margin-bottom: 0;
+  }
+  .msg-prose ul,
+  .msg-prose ol {
+    margin: 0 0 0.7rem;
+    padding-left: 1.3rem;
+  }
+  .msg-prose li {
+    margin: 0.2rem 0;
+  }
+  .msg-prose ul {
+    list-style: disc;
+  }
+  .msg-prose ol {
+    list-style: decimal;
+  }
+  .msg-prose h3,
+  .msg-prose h4,
+  .msg-prose h5 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0.9rem 0 0.35rem;
+  }
+  .msg-prose code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 5px;
+    padding: 0.08em 0.32em;
+  }
+  .msg-prose pre {
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    padding: 0.7rem 0.85rem;
+    overflow-x: auto;
+    margin: 0 0 0.6rem;
+  }
+  .msg-prose pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 0.8rem;
+  }
+  .msg-prose a {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .msg-prose strong {
+    font-weight: 600;
+  }
+
+  /* Blinking caret at the tail of streaming text. */
+  .streaming::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    margin-left: 0.15em;
+    background: var(--color-ink);
+    vertical-align: text-bottom;
+    animation: caret 1.1s steps(1) infinite;
+  }
+}
+
+.xterm .xterm-viewport {
+  background: transparent !important;
+}
