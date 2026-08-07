@@ -25,22 +25,22 @@ const VERBS: Record<ToolCall["name"], string> = {
 export function ToolIcon({ name }: { name: ToolCall["name"] }) {
   switch (name) {
     case "run_command":
-      return <IconTerminal size={12} />;
+      return <IconTerminal size={13} />;
     case "start_dev_server":
-      return <IconMonitor size={12} />;
+      return <IconMonitor size={13} />;
     case "delete_file":
-      return <IconTrash size={12} />;
+      return <IconTrash size={13} />;
     case "list_files":
-      return <IconFiles size={12} />;
+      return <IconFiles size={13} />;
     default:
-      return <IconFile size={12} />;
+      return <IconFile size={13} />;
   }
 }
 
 /** Unified diff, gutter line numbers on the left. */
 function DiffView({ lines }: { lines: DiffLine[] }) {
   return (
-    <div className="mt-px max-h-80 overflow-auto border-l-2 border-line bg-canvas py-1 font-mono text-[11px] leading-relaxed">
+    <div className="mt-px max-h-80 overflow-auto border-l-2 border-line bg-canvas py-2 font-mono text-[12px] leading-relaxed">
       {lines.map((line, i) => (
         <div
           key={i}
@@ -72,11 +72,11 @@ export function ToolChip({ call }: { call: ToolCall }) {
   const running = call.status === "running";
 
   return (
-    <div className="my-1">
+    <div className="my-1.5">
       <button
         type="button"
         onClick={() => hasBody && setOpen(!open)}
-        className={`relative flex w-full items-center gap-2 overflow-hidden border-l-2 py-1 pr-2 pl-2.5 text-left transition-colors ${
+        className={`relative flex w-full items-center gap-2.5 overflow-hidden border-l-2 py-1.5 pr-2.5 pl-3 text-left text-[13px] transition-colors ${
           call.status === "error"
             ? "border-bad bg-bad/5"
             : running
@@ -102,23 +102,23 @@ export function ToolChip({ call }: { call: ToolCall }) {
                 : "text-faint"
           }
         >
-          {call.status === "error" ? <IconX size={12} /> : <ToolIcon name={call.name} />}
+          {call.status === "error" ? <IconX size={13} /> : <ToolIcon name={call.name} />}
         </span>
 
-        <span className="shrink-0 text-xs text-faint">{VERBS[call.name]}</span>
+        <span className="shrink-0 text-[13px] text-faint">{VERBS[call.name]}</span>
 
-        <span className="truncate font-mono text-xs text-muted">{call.subject}</span>
+        <span className="truncate font-mono text-[13px] text-muted">{call.subject}</span>
 
         {(call.added ?? 0) > 0 && (
-          <span className="shrink-0 font-mono text-xs text-good">+{call.added}</span>
+          <span className="shrink-0 font-mono text-[13px] text-good">+{call.added}</span>
         )}
         {(call.removed ?? 0) > 0 && (
-          <span className="shrink-0 font-mono text-xs text-bad">−{call.removed}</span>
+          <span className="shrink-0 font-mono text-[13px] text-bad">−{call.removed}</span>
         )}
 
         {hasBody && (
           <IconChevron
-            size={11}
+            size={12}
             className={`ml-auto shrink-0 text-faint transition-transform ${
               open ? "rotate-180" : ""
             }`}
@@ -130,7 +130,7 @@ export function ToolChip({ call }: { call: ToolCall }) {
         (call.diff?.length ? (
           <DiffView lines={call.diff} />
         ) : call.result ? (
-          <pre className="mt-px max-h-80 overflow-auto border-l-2 border-line bg-canvas px-3 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-muted">
+          <pre className="mt-px max-h-80 overflow-auto border-l-2 border-line bg-canvas px-3 py-2.5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-muted">
             {call.result}
           </pre>
         ) : null)}
