@@ -27,8 +27,8 @@ export function CheckpointRow({
   onRestore: () => void;
 }) {
   return (
-    <div className="group mt-2 flex items-center gap-2 text-[11px] text-faint">
-      <IconCheckCircle size={12} />
+    <div className="group mt-3 flex items-center gap-2.5 text-[13px] text-faint">
+      <IconCheckCircle size={13} />
       <span>Checkpoint made {relativeTime(checkpoint.createdAt)}</span>
       <button
         type="button"

@@ -24,38 +24,38 @@ export function ActionGroup({ calls }: { calls: ToolCall[] }) {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="group flex w-full items-center gap-2 py-0.5 text-left"
+        className="group flex w-full items-center gap-2.5 py-1.5 pl-3 pr-2.5 text-left text-[13px]"
       >
-        <span className="flex shrink-0 items-center">
+        <span className="flex shrink-0 items-center gap-0.5">
           {calls.slice(0, 8).map((call, i) => (
             <span
               key={call.id}
-              className={`flex h-5 w-5 items-center justify-center border border-line bg-elevated ${
-                i > 0 ? "-ml-px" : ""
-              } ${call.status === "error" ? "text-bad" : "text-faint"}`}
+              className={`flex h-6 w-6 items-center justify-center rounded border border-line bg-elevated ${
+                call.status === "error" ? "text-bad" : "text-faint"
+              }`}
             >
               <ToolIcon name={call.name} />
             </span>
           ))}
         </span>
 
-        <span className="text-xs text-faint transition-colors group-hover:text-muted">
+        <span className="text-[13px] text-faint transition-colors group-hover:text-muted">
           {calls.length} actions
           {failed > 0 && (
-            <span className="ml-1.5 text-bad">· {failed} failed</span>
+            <span className="ml-2 text-bad">· {failed} failed</span>
           )}
         </span>
 
         <IconChevron
-          size={11}
-          className={`shrink-0 text-faint transition-transform ${
+          size={12}
+          className={`ml-auto shrink-0 text-faint transition-transform ${
             expanded ? "rotate-180" : ""
           }`}
         />
       </button>
 
       {expanded && (
-        <div className="mt-1">
+        <div className="mt-1.5">
           {calls.map((call) => (
             <ToolChip key={call.id} call={call} />
           ))}
